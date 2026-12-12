@@ -1,0 +1,17 @@
+{
+  "name": "dakhy-nad-portom",
+  "version": "1.0.0",
+  "description": "Дахи над портом — браузерний 2D-файтинг 1 на 1 з онлайн-режимом",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,10 @@
+/node_modules/
+/.state/
+/.claude/
+/docs/deploy-log.md
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.log

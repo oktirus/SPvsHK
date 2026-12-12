@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Хенкок · порівняння моделей</title>
+  <link rel="stylesheet" href="./preview.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Хенкок</h1>
+      <p>Порівняння двох програмних моделей в однакових позах</p>
+    </header>
+    <div class="actions" role="group" aria-label="Рух">
+      <button data-action="idle" aria-pressed="true">Стійка</button>
+      <button data-action="walk" aria-pressed="false">Хода</button>
+      <button data-action="jab" aria-pressed="false">Джеб</button>
+    </div>
+    <section class="models" aria-label="Моделі Хенкока">
+      <figure>
+        <canvas id="original" width="600" height="410" aria-label="Перший піксельний Хенкок"></canvas>
+        <figcaption>Перший варіант</figcaption>
+      </figure>
+      <figure class="prototype">
+        <canvas id="prototype" width="600" height="410" aria-label="Програмний прототип Хенкока"></canvas>
+        <figcaption>Новий прототип</figcaption>
+      </figure>
+    </section>
+    <div class="playback">
+      <button id="play">Пауза</button>
+      <button id="slow" aria-pressed="false">¼ темпу</button>
+      <label for="frame">Кадр</label>
+      <input type="range" id="frame" min="0" max="95" value="0">
+      <output id="frameNumber" for="frame"></output>
+    </div>
+  </main>
+  <script type="module" src="./preview.js"></script>
+</body>
+</html>

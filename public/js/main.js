@@ -1,0 +1,356 @@
+// Точка входу: меню, режими (проти комп'ютера / удвох / онлайн), ігровий цикл 60 Гц.
+import { newSession, step, hashState, BTN } from './sim/core.js';
+import { CHARS, COMBOS, FINISHERS } from './sim/data.js';
+import { UI_COLORS } from './render/characters.js';
+import { Renderer, motionText } from './render/renderer.js';
+import { Lockstep } from './net/lockstep.js';
+import { makeAI } from './ai.js';
+import { initAudio, playEvents, setMuted, isMuted, startMusic, sfx } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const TICK = 1000 / 60;
+
+// ---------- керування ----------
+const KEYS = {
+  solo: { U: ['KeyW', 'ArrowUp'], D: ['KeyS', 'ArrowDown'], L: ['KeyA', 'ArrowLeft'], R: ['KeyD', 'ArrowRight'], P: ['KeyJ'], K: ['KeyK'], H: ['KeyL'], B: ['Space', 'KeyI'], USE: ['KeyE'], FIN_H: ['KeyH'], FIN_J: ['KeyJ'] },
+  p1: { U: ['KeyW'], D: ['KeyS'], L: ['KeyA'], R: ['KeyD'], P: ['KeyF'], K: ['KeyG'], H: ['KeyH', 'KeyL'], B: ['KeyR', 'KeyT'], USE: ['KeyE'], FIN_H: ['KeyH'], FIN_J: ['KeyJ'] },
+  p2: { U: ['ArrowUp'], D: ['ArrowDown'], L: ['ArrowLeft'], R: ['ArrowRight'], P: ['Numpad1', 'Comma'], K: ['Numpad2', 'Period'], H: ['Numpad3', 'Slash'], B: ['Numpad0', 'ShiftRight', 'KeyM'], USE: ['PageDown'], FIN_H: ['Numpad4', 'Semicolon'], FIN_J: ['Numpad5', 'Quote'] },
+};
+const GAME_CODES = new Set(Object.values(KEYS).flatMap((m) => Object.values(m).flat()));
+const down = new Set();
+// Короткий тап між двома кадрами зберігається до найближчої вибірки вводу.
+const taps = new Set();
+function clearKeys() { down.clear(); taps.clear(); }
+
+function keyBits(map) {
+  let b = 0;
+  for (const k in map) if (map[k].some((c) => down.has(c) || taps.has(c))) b |= BTN[k];
+  if (b & BTN.L && b & BTN.R) b &= ~(BTN.L | BTN.R); // протилежні напрямки гасять одне одного
+  if (b & BTN.U && b & BTN.D) b &= ~BTN.U;
+  return b;
+}
+
+function padBits(idx) {
+  const gp = navigator.getGamepads ? navigator.getGamepads()[idx] : null;
+  if (!gp || !gp.connected) return 0;
+  const btn = (i) => gp.buttons[i] && gp.buttons[i].pressed, ax = gp.axes;
+  let b = 0;
+  if (btn(12) || ax[1] < -0.5) b |= BTN.U;
+  if (btn(13) || ax[1] > 0.5) b |= BTN.D;
+  if (btn(14) || ax[0] < -0.5) b |= BTN.L;
+  if (btn(15) || ax[0] > 0.5) b |= BTN.R;
+  if (btn(2)) b |= BTN.P; if (btn(0)) b |= BTN.K; if (btn(1) || btn(3)) b |= BTN.H;
+  if (btn(8)) b |= BTN.USE;
+  if (btn(0)) b |= BTN.FIN_H;
+  if (btn(2)) b |= BTN.FIN_J;
+  if (btn(5) || btn(7) || btn(4) || btn(6)) b |= BTN.B;
+  if (b & BTN.U && b & BTN.D) b &= ~BTN.U;
+  return b;
+}
+
+// ---------- стан застосунку ----------
+const renderer = new Renderer($('game'));
+const app = {
+  mode: 'demo',        // demo | cpu | local | online
+  S: newSession(), ai: [makeAI(0, 7), makeAI(1, 99)],
+  net: null,           // { ws, ls, me, ping, started }
+  acc: 0, last: performance.now(), sound: false,
+};
+window.__game = app; // зручно для налагодження й автотестів у браузері
+
+const validScore = value => Array.isArray(value) && value.length === 2 &&
+  value.every(n => Number.isSafeInteger(n) && n >= 0);
+let scoreVersion = 0;
+
+function showScore(data) {
+  if (!validScore(data?.total)) return;
+  scoreVersion++;
+  app.onlineTotal = data.total;
+  app.scorePending = data.pending === true;
+  const [superman, hancock] = data.total;
+  $('onlineScore').textContent = `Перемоги онлайн · Супермен ${superman} : ${hancock} Хенкок` +
+    (app.scorePending ? ' · очікує збереження' : '');
+}
+
+async function refreshScore() {
+  const version = scoreVersion;
+  try {
+    const response = await fetch(new URL('api/score', document.baseURI), {
+      cache: 'no-store', signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error('Score unavailable');
+    const score = await response.json();
+    if (version === scoreVersion) showScore(score);
+  } catch {
+    if (version !== scoreVersion) return;
+    const lastScore = app.onlineTotal;
+    $('onlineScore').textContent = lastScore
+      ? `Останній рахунок · Супермен ${lastScore[0]} : ${lastScore[1]} Хенкок`
+      : 'Рахунок онлайн тимчасово недоступний';
+  }
+}
+
+function applyRoomScore(n, score) {
+  if (!validScore(score?.room) || !validScore(score.total)) return;
+  n.score = score.room;
+  showScore(score);
+}
+
+function startDemo() {
+  app.mode = 'demo'; app.S = newSession(); app.ai = [makeAI(0, (Math.random() * 1e9) | 0), makeAI(1, (Math.random() * 1e9) | 0)];
+  app.sound = false; renderer.reset();
+}
+
+function startLocal(mode) {
+  closeNet();
+  app.mode = mode; app.S = newSession(); app.ai = [null, makeAI(1, (Math.random() * 1e9) | 0, 0.6)];
+  app.sound = true; app.acc = 0; renderer.reset();
+  show(null);
+}
+
+function show(id) {
+  for (const o of document.querySelectorAll('.overlay')) o.classList.toggle('hidden', o.id !== id);
+  $('hint').classList.toggle('hidden', id !== null);
+  if (id) { const b = $(id).querySelector('button, input'); if (b) b.focus({ preventScroll: true }); $(id).scrollTop = 0; } else $('game').focus();
+}
+
+function notice(title, text) { $('noticeTitle').textContent = title; $('noticeText').textContent = text; show('notice'); }
+
+function toMenu() { taps.clear(); closeNet(); startDemo(); show('menu'); refreshScore(); }
+
+// ---------- онлайн ----------
+function closeNet() {
+  const n = app.net; app.net = null;
+  if (n) { clearInterval(n.pingTimer); clearTimeout(n.goTimer); n.ws.onclose = n.ws.onmessage = n.ws.onerror = null; try { n.ws.close(); } catch { /* вже закрито */ } }
+}
+
+function openNet(onOpen) {
+  closeNet();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  let ws;
+  // шлях відносно сторінки: працює і в корені (/ws), і під префіксом проксі (/svh/ws)
+  const dir = location.pathname.replace(/[^/]*$/, '');
+  try { ws = new WebSocket(`${proto}://${location.host}${dir}ws`); } catch { notice('Немає з’єднання', 'Не вдалося відкрити WebSocket. Гру треба запускати через сервер (npm start).'); return null; }
+  const n = { ws, ls: null, me: -1, score: [0, 0], ping: null, started: false, rtts: [], pingTimer: null, goTimer: null };
+  app.net = n;
+  const send = (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  n.send = send;
+  ws.onopen = onOpen;
+  ws.onerror = () => { if (app.net === n && !n.started) setStatus('Не вдалося з’єднатися із сервером', true); };
+  ws.onclose = () => {
+    if (app.net !== n) return;
+    const was = n.started; closeNet();
+    if (was) { startDemo(); notice('З’єднання розірвано', 'Зв’язок із сервером втрачено. Матч завершено.'); }
+    else setStatus('З’єднання із сервером закрито', true);
+  };
+  ws.onmessage = (ev) => {
+    if (app.net !== n || typeof ev.data !== 'string' || ev.data.length > 256) return;
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    switch (m.t) {
+      case 'created': $('roomCode').textContent = String(m.code).slice(0, 5); {
+        const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(m.code)}`; $('roomLink').textContent = link;
+      } break;
+      case 'error': setStatus(String(m.msg || 'Помилка').slice(0, 120), true); break;
+      case 'start':
+        if (n.me >= 0 || (m.idx !== 0 && m.idx !== 1) || !/^[0-9a-f-]{36}$/.test(m.id)) break;
+        applyRoomScore(n, m.score);
+        n.me = m.idx; setStatus('Суперника знайдено, синхронізація…');
+        n.pingTimer = setInterval(() => send({ t: 'ping', ts: Math.round(performance.now()) }), n.started ? 2000 : 80);
+        if (n.me === 0) n.goTimer = setTimeout(() => { // хост вимірює пінг і призначає затримку вводу
+          const r = n.rtts.slice().sort((a, b) => a - b), rtt = r.length ? r[r.length >> 1] : 80;
+          const d = Math.max(3, Math.min(10, Math.ceil(rtt / 2 / TICK) + 2));
+          send({ t: 'go', d }); beginOnline(n, d);
+        }, 600);
+        break;
+      case 'score': if (n.me >= 0) applyRoomScore(n, m); break;
+      case 'go': if (n.me === 1 && !n.started && Number.isInteger(m.d)) beginOnline(n, Math.max(3, Math.min(10, m.d))); break;
+      case 'ping': if (Number.isInteger(m.ts)) send({ t: 'pong', ts: m.ts }); break;
+      case 'pong': if (Number.isInteger(m.ts)) { const rtt = Math.max(0, Math.round(performance.now()) - m.ts); if (rtt < 5000) { n.rtts.push(rtt); if (n.rtts.length > 9) n.rtts.shift(); n.ping = rtt; } } break;
+      case 'left': if (n.started || n.me >= 0) { closeNet(); startDemo(); notice('Суперник вийшов', 'Другий гравець залишив матч.'); } break;
+      case 'i': case 'h': if (n.ls) n.ls.recv(m); break;
+      default: break;
+    }
+  };
+  return n;
+}
+
+function beginOnline(n, delay) {
+  n.started = true;
+  clearInterval(n.pingTimer);
+  n.pingTimer = setInterval(() => n.send({ t: 'ping', ts: Math.round(performance.now()) }), 2000);
+  app.mode = 'online'; app.S = newSession(); app.sound = true; app.acc = 0; renderer.reset();
+  n.ls = new Lockstep({
+    me: n.me, delay, send: n.send, S: app.S, step, hash: hashState,
+    onStep: (S) => { renderer.handleEvents(S); if (app.sound) playEvents(S, CHARS); },
+    onDesync: (f) => { closeNet(); startDemo(); notice('Розсинхронізація', `Стан гри у гравців розійшовся (кадр ${f}). Матч зупинено — створіть кімнату ще раз.`); },
+  });
+  n.ls.start();
+  show(null);
+}
+
+function setStatus(text, err = false) {
+  for (const id of ['hostStatus', 'joinStatus']) { const el = $(id); el.textContent = text; el.classList.toggle('err', err); }
+}
+
+function hostRoom() {
+  $('lobbyTitle').textContent = 'Онлайн: ваша кімната';
+  $('hostBox').classList.remove('hidden'); $('joinBox').classList.add('hidden');
+  $('roomCode').textContent = '·····'; $('roomLink').textContent = ''; setStatus('Чекаємо на суперника…');
+  show('lobby');
+  const n = openNet(() => n && n.send({ t: 'create' }));
+}
+
+function joinRoom(code) {
+  $('lobbyTitle').textContent = 'Онлайн: приєднатися';
+  $('joinBox').classList.remove('hidden'); $('hostBox').classList.add('hidden'); setStatus('');
+  show('lobby');
+  if (code) { $('codeInput').value = code; doJoin(); } else $('codeInput').focus();
+}
+
+function doJoin() {
+  const code = $('codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  $('codeInput').value = code;
+  if (code.length !== 5) { setStatus('Код складається з 5 символів', true); return; }
+  setStatus('З’єднання…');
+  const n = openNet(() => n && n.send({ t: 'join', code }));
+}
+
+// ---------- довідка про прийоми ----------
+function buildMoves() {
+  const k = (s) => `<kbd>${s}</kbd>`;
+  const keyRow = (name, solo, p1, p2) => `<tr><td>${name}</td><td class="k">${solo}</td><td class="k">${p1}</td><td class="k">${p2}</td></tr>`;
+  let h = `<h3>Клавіші</h3><table><tr><th>Дія</th><th>Сам / онлайн</th><th>Удвох: гравець 1</th><th>Удвох: гравець 2</th></tr>
+    ${keyRow('Рух / стрибок / присід', 'W A S D або стрілки', 'W A S D', 'стрілки')}
+    ${keyRow('P — удар рукою', 'J', 'F', 'Num1 або ,')}
+    ${keyRow('K — удар ногою', 'K', 'G', 'Num2 або .')}
+    ${keyRow('H — сильний удар', 'L', 'H', 'Num3 або /')}
+    ${keyRow('Блок (тримати)', 'Пробіл або I', 'R або T', 'Num0, правий Shift або M')}
+    ${keyRow('Об’єкт арени', 'E', 'E', 'Page Down')}
+    ${keyRow('Фаталіті після «ДОБИЙ!»', 'L / H / J', 'L / H / J', 'Num3 / Num4 / Num5')}
+  </table>
+  <p>Блок стоячи тримає середні та верхні удари, блок у присіді (↓ + блок) — середні й нижні. Удари в стрибку блокуються лише стоячи, підсічка — лише сидячи, кидок не блокується.
+  Ривок — двічі швидко → або ←. Кидок — впритул → + H. Після влучання кнопки з’єднуються в ланцюжки, а ланцюжок можна завершити спецприйомом.
+  <strong>Фаталіті</strong> — одне натискання з будь-якої відстані. Для другого гравця на спільній клавіатурі також працюють /, ; та '. На геймпаді — B / A / X.</p>
+  <p>На екрані вибору гравець 1 або хост змінює арену клавішею E. Підійдіть до підсвіченого об’єкта й натисніть E або Page Down за підказкою. На геймпаді — Select. Кожен об’єкт можна використати один раз за раунд.</p>
+  <p><strong>Хенкок і Хенкок 2</strong> мають однакові прийоми, швидкість і шкоду. Оберіть обох для порівняння анімацій.</p><div class="cols">`;
+  CHARS.forEach((C, ci) => {
+    h += `<div><h3 style="color:${UI_COLORS[ci][0]}">${C.name} — ${C.title}</h3><table><tr><th>Спецприйом</th><th>Ввід</th></tr>`;
+    for (const sp of C.specials) {
+      const m = C.moves[sp.mv];
+      h += `<tr><td>${m.n}</td><td class="k">${sp.hold ? 'у стрибку ↓ + ' + sp.btn : motionText(sp.motion, sp.btn)}</td></tr>`;
+    }
+    h += `<tr><td>Аперкот (підкидає)</td><td class="k">↓ + H</td></tr><tr><td>Підсічка (нижній)</td><td class="k">↓ + K</td></tr>`;
+    FINISHERS[ci].forEach((fin, i) => { h += `<tr><td>Фаталіті «${fin.name}»</td><td class="k">${['L', 'H', 'J'][i]}</td></tr>`; });
+    h += '</table>';
+    h += `<table><tr><th>Комбінація</th><th>Ввід</th><th>Удари</th></tr>`;
+    for (const c of COMBOS[ci]) h += `<tr><td>${c.name}</td><td class="k">${c.notation}</td><td>${c.hits}</td></tr>`;
+    h += `</table></div>`;
+  });
+  h += `</div><p class="small">Стрілки вказано для героя, що дивиться праворуч; якщо герой дивиться ліворуч — напрямки дзеркальні.</p>`;
+  $('movesBody').innerHTML = h;
+}
+
+// ---------- ігровий цикл ----------
+function metaFor() {
+  const m = { mode: app.mode, me: -1, waiting: false, ping: null };
+  if (app.mode === 'cpu') { m.labels = ['ВИ', 'КОМП’ЮТЕР']; m.hint = 'A / D — вибір героя · J — підтвердити'; m.me = 0; m.rematchHint = 'J — реванш · Esc — меню'; }
+  else if (app.mode === 'local') { m.labels = ['ГРАВЕЦЬ 1', 'ГРАВЕЦЬ 2']; m.hint = 'Гравець 1: A / D і F · Гравець 2: ← / → і Num1 (або кома)'; m.rematchHint = 'Удар рукою — реванш · Esc — меню'; }
+  else if (app.mode === 'online' && app.net) {
+    m.me = app.net.me; m.labels = app.net.me === 0 ? ['ВИ', 'СУПЕРНИК'] : ['СУПЕРНИК', 'ВИ'];
+    m.hint = 'A / D — вибір героя · J — підтвердити'; m.rematchHint = 'J — реванш · Esc — вийти';
+    m.score = app.net.score; m.total = app.onlineTotal; m.scorePending = app.scorePending;
+    m.ping = app.net.ping; m.waiting = app.net.ls && app.net.ls.stall > 45;
+  } else { m.labels = ['КОМП’ЮТЕР', 'КОМП’ЮТЕР']; m.rematchHint = ' '; } // демо за меню: без підказки про реванш
+  return m;
+}
+
+function tick() {
+  const S = app.S;
+  if (app.mode === 'online') {
+    const ls = app.net?.ls;
+    if (ls) {
+      const before = ls.localF;
+      ls.tick(keyBits(KEYS.solo) | padBits(0));
+      if (ls.localF !== before) taps.clear();
+    }
+    return;
+  }
+  let a, b;
+  if (app.mode === 'demo') { a = app.ai[0](S); b = app.ai[1](S); if (S.ph === 'matchEnd' && S.pt > 240) { startDemo(); return; } }
+  else if (app.mode === 'cpu') { a = keyBits(KEYS.solo) | padBits(0); b = app.ai[1](S); }
+  else { a = keyBits(KEYS.p1) | padBits(0); b = keyBits(KEYS.p2) | padBits(1); }
+  taps.clear();
+  step(S, a, b);
+  renderer.handleEvents(S);
+  if (app.sound) playEvents(S, CHARS);
+}
+
+// Просуває симуляцію на стільки тіків по 1/60 с, скільки минуло реального часу.
+function pump(now) {
+  let dt = now - app.last; app.last = now;
+  if (dt > 250) dt = 250; // довга пауза — не намагаємося «наздогнати» хвилини
+  app.acc += dt;
+  let n = 0;
+  while (app.acc >= TICK && n < 5) { tick(); app.acc -= TICK; n++; }
+  if (n === 5) app.acc = 0;
+  return n;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const n = pump(now);
+  // Малюємо лише коли минув хоча б один тік 60 Гц: на моніторах 120/144 Гц анімації й банери не прискорюються.
+  if (n > 0) renderer.draw(app.S, metaFor(), n);
+}
+
+// У прихованій вкладці браузер зупиняє requestAnimationFrame і гальмує звичайні таймери,
+// а таймери Web Worker — ні. Тому онлайн-матч у фоні «тікає» від воркера, щоб суперник не зависав.
+try {
+  const src = 'setInterval(() => postMessage(0), 16);';
+  const bg = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  bg.onmessage = () => { if (document.hidden && app.mode === 'online') pump(performance.now()); };
+} catch { /* без воркера гра працює, лише стає на паузу у фоновій вкладці */ }
+
+// ---------- події інтерфейсу ----------
+window.addEventListener('keydown', (e) => {
+  const typing = e.target instanceof HTMLInputElement;
+  if (e.code === 'Escape') { if (app.mode !== 'demo' || $('menu').classList.contains('hidden')) toMenu(); e.preventDefault(); return; }
+  if (typing) { if (e.code === 'Enter') doJoin(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // не перехоплюємо Ctrl+R тощо
+  if (GAME_CODES.has(e.code)) { down.add(e.code);
+    if (app.mode !== 'demo') {
+      if (!e.repeat) taps.add(e.code);
+      e.preventDefault();
+    } }
+});
+window.addEventListener('keyup', (e) => down.delete(e.code));
+window.addEventListener('blur', clearKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  initAudio(); startMusic(); sfx('ui');
+  switch (b.dataset.act) {
+    case 'cpu': startLocal('cpu'); break;
+    case 'local': startLocal('local'); break;
+    case 'host': hostRoom(); break;
+    case 'join': joinRoom(''); break;
+    case 'moves': buildMoves(); show('moves'); break;
+    case 'back': toMenu(); break;
+    default: break;
+  }
+  if (b.id === 'joinGo') doJoin();
+  if (b.id === 'mute') { setMuted(!isMuted()); b.textContent = isMuted() ? 'вимкнено' : 'увімкнено'; }
+  if (b.id === 'copyLink' && navigator.clipboard) navigator.clipboard.writeText($('roomLink').textContent).then(() => { b.textContent = 'скопійовано'; }, () => {});
+});
+
+startDemo();
+refreshScore();
+setInterval(() => {
+  if (!$('menu').classList.contains('hidden') && !document.hidden) refreshScore();
+}, 10000);
+show('menu');
+const room = new URLSearchParams(location.search).get('room');
+if (room && /^[A-Za-z0-9]{5}$/.test(room)) joinRoom(room.toUpperCase());
+requestAnimationFrame(frame);
