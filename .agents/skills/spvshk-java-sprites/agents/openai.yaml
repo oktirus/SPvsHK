@@ -1,0 +1,4 @@
+interface:
+  display_name: "SPvsHK · Спрайти Java ME"
+  short_description: "Перевірка атласів і бойових поз Хенкока 3 у SPvsHK"
+  default_prompt: "Застосуй $spvshk-java-sprites і перевір відповідність бойових поз Хенкока 3 оригіналам Java ME."

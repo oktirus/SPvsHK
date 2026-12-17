@@ -1,6 +1,7 @@
 // Піксельні деталі малюються в системах координат кісток.
 // Кожен матеріал має тінь, півтон, основний колір і відблиск.
 import { hex, mix } from './pixel.js';
+import { constructHancockFace, lightHancockShoulder, lightHancockSleeve } from './hancock-detail.js';
 
 const OUT = hex('#0a0918');
 const ramp = s => {
@@ -89,10 +90,11 @@ function leg(b,J,side,c,heavy) {
   p(boot[3],-1.9,.5,-.2,.4,-.2,.1,-1.9,.2);
 }
 
-function arm(b,J,side,c,heavy) {
+function arm(b,J,side,c,heavy,refine=false) {
   const a=J['sh'+side], e=J['el'+side], h=J['ha'+side];
   const r=heavy?2.87:2.67, cloth=c.suit;
   muscle(b,a,e,r,cloth);
+  if (refine) lightHancockSleeve(b,a,e,r,cloth);
   const p=pen(b,a,J.up);
   // Дельтоподібний м'яз без кільцевого контуру на стику з рукавом.
   p(cloth[1],-3.2,-1.8,-3.2,1,-1.8,2.8,.8,3.2,2.7,2,3,.3,1,-2.1,-1.6,-2.8);
@@ -100,12 +102,14 @@ function arm(b,J,side,c,heavy) {
   p(cloth[3],-3,.3,-2,2.3,-.4,2.8,1.6,2.3,2.4,1,1,1.7,-.6,1.4,-2,.5,-2.5,-1.5);
   p(cloth[4],-2.5,1.35,-1.7,2.3,.1,2.65,1.7,2,-.5,2.25);
   p(cloth[0],1.8,-.3,1.4,-1.4,-1.1,-2.5,.5,-1.3);
+  if (refine) lightHancockShoulder(b,a,J.up,cloth);
   if (heavy) {
     p(cloth[0],-3.2,.4,0,-.5,3,1,3,.1,0,-1.4,-3.2,-.5);
     p(c.line[2],-3.2,.5,0,-.4,3,1,3,.5,0,-.92,-3.2,0);
   }
   b.disc(...e,r*.68,cloth[1],cloth[0]);
   muscle(b,e,h,r*.81,cloth,true);
+  if (refine) lightHancockSleeve(b,e,h,r*.81,cloth,true);
   // Кисть продовжує передпліччя. Окремо малюємо кісточки, пальці та великий палець.
   const l=Math.hypot(h[0]-e[0],h[1]-e[1])||1;
   const q=pen(b,h,[(h[0]-e[0])/l,(h[1]-e[1])/l]), g=c.skin;
@@ -174,7 +178,7 @@ function torso(b,J,c,heavy,face) {
 }
 
 // Профіль у координатах голови. Риси повертаються разом із шиєю.
-function head(b,J,c,ch) {
+function head(b,J,c,ch,refine=false) {
   const p=pen(b,J.head,J.hup), g=c.skin;
   p(OUT,-4,2,-3,4,-1,5.15,2.3,5,3.55,3.6,3.45,.2,4.55,-1.1,3.6,-1.6,3.65,-3.7,2.7,-4.8,.4,-4.7,-2.4,-3.1,-3.6,-1);
   p(g[0],-3,2,-1,4,2,4.5,3.2,3.5,3,.25,4.1,-1,3.2,-1.7,3.3,-3.7,2.7,-4.45,.5,-4.35,-2.2,-2.6);
@@ -214,6 +218,7 @@ function head(b,J,c,ch) {
   p(g[1],-2.6,.1,-2.15,.85,-1.32,.56,-1.2,-.95,-1.85,-1.51,-2.25,-1.05);
   p(g[2],-2.6,.1,-2.2,.76,-1.47,.45,-2,.25,-2.1,-.6);
   p(g[0],-2,.1,-1.5,.1,-1.6,-.78,-2,-.73);
+  if (ch && refine) constructHancockFace(b,p,g);
 }
 
 // Плащ із поздовжніми складками. Хвиля доходить до подолу із затримкою.
@@ -254,7 +259,7 @@ function cape(b,J,c,time,f) {
   }
 }
 
-export function drawChar(b,ch,J,alt,time,f) {
+export function drawChar(b,ch,J,alt,time,f,refineHancock=true) {
   const c = (alt ? ALT : PAL)[ch];
   if (!ch) cape(b,J,c,time,f);
   arm(b,J,'B',c,ch);
@@ -280,8 +285,9 @@ export function drawChar(b,ch,J,alt,time,f) {
     p(c.trim[3],-8,-1,-5,.5,-2.4,1.35,-4,.4);
     p(c.trim[1], 3,1, 6,0, 8,-2, 3,-1);
   }
-  head(b,J,c,ch);
-  arm(b,J,'F',c,ch);
+  const refine = ch === 1 && refineHancock;
+  head(b,J,c,ch,refine);
+  arm(b,J,'F',c,ch,refine);
   if (!ch && f.st === 'atk' && f.mv === 'z_spear')
     b.disc(J.head[0]+3,J.head[1],1,red[3],gold[3]);
 }

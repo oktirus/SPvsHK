@@ -1,18 +1,18 @@
 // Детермінована симуляція бою. Жодного DOM, Math.random чи часу — лише стан + ввід двох гравців.
 // Один і той самий код працює у браузері (локально та в lockstep-онлайні) і в Node-тестах.
 import { CHARS, ROSTER, FINISHERS } from './data.js';
-import { ARENAS, ARENA_HIT, PROP_POSITIONS, PROP_RANGE } from './arenas.js';
+import { ARENAS, ARENA_HIT, PROP_RANGE, arenaProps } from './arenas.js';
 
-export const BTN = { U: 1, D: 2, L: 4, R: 8, P: 16, K: 32, H: 64, B: 128, USE: 256, FIN_H: 512, FIN_J: 1024 };
-export const INPUT_MASK = 2047;
+export const BTN = { U: 1, D: 2, L: 4, R: 8, P: 16, K: 32, H: 64, B: 128, USE: 256, FIN_H: 512, FIN_J: 1024, GRAB: 2048 };
+export const INPUT_MASK = 4095;
 export const VIEW_W = 320, VIEW_H = 180, STAGE_W = 560, FLOOR_Y = 152;
 export const MIN_X = 16, MAX_X = STAGE_W - 16;
 export const ROUND_TIME = 99 * 60, WINS_NEEDED = 2, FINISH_TIME = 360;
 export const INTRO_FIGHT = 80, INTRO_LEN = 115;
 
 const GRAV = 0.42, PUSH_DECAY = 0.78, MAX_SEP = VIEW_W - 44, JUGGLE_MAX = 5;
-const NO_HIT = ['down', 'getup', 'ko', 'gone', 'fin_att', 'fin_vic', 'win'];
-const NO_PUSH = ['down', 'ko', 'gone', 'fin_att', 'fin_vic'];
+const NO_HIT = ['down', 'getup', 'ko', 'gone', 'fin_att', 'fin_vic', 'win', 'grab_att', 'grab_vic'];
+const NO_PUSH = ['down', 'ko', 'gone', 'fin_att', 'fin_vic', 'grab_att', 'grab_vic'];
 const NEUTRAL = ['stand', 'walk', 'crouch'];
 
 const mv = (f) => CHARS[f.ch].moves[f.mv];
@@ -67,7 +67,7 @@ function readInput(S, f, inp) {
     f.ev.push([code, now]);
     if (f.ev.length > 4) f.ev.shift();
   }
-  const btn = pressed & 64 ? 'H' : pressed & 32 ? 'K' : pressed & 16 ? 'P' : null;
+  const btn = pressed & BTN.GRAB ? 'GRAB' : pressed & 64 ? 'H' : pressed & 32 ? 'K' : pressed & 16 ? 'P' : null;
   if (btn) f.buf = { b: btn, m: motionOf(f, now), t: 8 };
   else if (f.buf && f.stop <= 0 && --f.buf.t <= 0) f.buf = null;
   f.prev = inp;
@@ -108,9 +108,124 @@ function beginFinisher(S, w, variant) {
   S.ev.push({ e: 'finisher', i: w, ch: a.ch });
 }
 
+function beginGrabScene(S, f, o) {
+  f.face = o.x >= f.x ? 1 : -1;
+  o.face = -f.face;
+  const safeMid = Math.max(MIN_X + 26, Math.min(MAX_X - 26, (f.x + o.x) / 2));
+  f.x = safeMid - f.face * 10;
+  o.x = safeMid + f.face * 10;
+  for (const x of [f, o]) {
+    Object.assign(x, {
+      t: 0, y: 0, vx: 0, vy: 0, push: 0, stop: 0, air: false,
+      hidden: false, mv: null, buf: null, rt: -1, frozen: false, armorUsed: false, inv: 68,
+    });
+  }
+  f.st = 'grab_att';
+  o.st = 'grab_vic';
+  o.cHits = 0; o.cDmg = 0;
+  S.ev.push({ e: 'grab', i: f.i, ch: f.ch, x: (f.x + o.x) / 2, y: 36 });
+}
+
+function grabDmg(S, f, o, dmg, heavy, hitNum, totalDmgSoFar, finalBlow) {
+  const take = finalBlow ? dmg : Math.min(Math.max(0, o.hp - 1), dmg);
+  o.hp = Math.max(0, o.hp - take);
+  o.cHits = hitNum;
+  o.cDmg = totalDmgSoFar;
+  S.ev.push({
+    e: 'hit', x: o.x - f.face * 4, y: o.y + 34, i: f.i,
+    heavy, n: hitNum, dmg: totalDmgSoFar, ko: o.hp <= 0, grab: true,
+  });
+}
+
+function stepGrabScene(S, f, o, inp) {
+  const t = f.t;
+  if (f.ch === 0) {
+    // Супермен 2025 («Криптонський прес»): підйом у повітря -> удар -> лазер впритул -> розгром об бетон.
+    if (t <= 15) {
+      o.x = f.x + f.face * 17;
+      o.y = Math.round((t * 26) / 15);
+    } else if (t === 16) {
+      o.x = f.x + f.face * 17; o.y = 26;
+      grabDmg(S, f, o, 4, false, 1, 4, false);
+    } else if (t <= 37) {
+      o.x = f.x + f.face * 18; o.y = 27;
+      if (t === 24) S.ev.push({ e: 'beam', i: f.i, k: 'heat' });
+      if (t === 34) grabDmg(S, f, o, 4, true, 2, 8, false);
+    } else if (t <= 49) {
+      f.y = t < 44 ? (t - 38) * 2 : (49 - t) * 2;
+      o.x = f.x + f.face * 20;
+      o.y = Math.max(0, 27 - Math.round(((t - 38) * 27) / 11));
+    } else if (t === 50) {
+      f.y = 0; o.y = 0; o.x = f.x + f.face * 20;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 6, true, 3, 14, true);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.4;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 2.5; o.vy = 4.6; o.juggle = 1;
+      }
+    }
+    if (t >= 62) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  } else {
+    // Хенкок 4 («Вулична розправа»): притягування -> два коліна -> дворучний молот об дах.
+    if (t <= 13) {
+      o.x = f.x + f.face * 16; o.y = 0;
+    } else if (t === 14) {
+      o.x = f.x + f.face * 16; o.y = 0;
+      grabDmg(S, f, o, 4, false, 1, 4, false);
+    } else if (t <= 29) {
+      o.x = f.x + f.face * 17;
+      o.y = Math.round(((t - 14) * 14) / 15);
+    } else if (t === 30) {
+      o.x = f.x + f.face * 17; o.y = 14;
+      grabDmg(S, f, o, 4, true, 2, 8, false);
+    } else if (t <= 47) {
+      o.x = f.x + f.face * 19;
+      o.y = Math.max(0, 14 - Math.max(0, t - 38));
+    } else if (t === 48) {
+      o.y = 0; o.x = f.x + f.face * 20;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 6, true, 3, 14, true);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.4;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 2.7; o.vy = 4.4; o.juggle = 1;
+      }
+    }
+    if (t >= 60) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  }
+}
+
 // Спроба виконати буферизовану команду. cur — поточний прийом (контекст скасування) або null.
 function tryCommand(S, f, o, inp, cur) {
   const b = f.buf; if (!b) return false;
+  if (b.b === 'GRAB') {
+    if (cur || f.air) return false;
+    const realO = S.F[1 - f.i];
+    const oppCrouching = realO.st === 'crouch'
+      || ((realO.st === 'block' || realO.st === 'bstun') && realO.bc)
+      || (realO.st === 'atk' && mv(realO).crouch);
+    const grabBox = [f.face > 0 ? f.x + 2 : f.x - 32, f.y + 8, 30, 44];
+    if (!oppCrouching && realO.st !== 'grab_att' && realO.st !== 'grab_vic' && throwable(o) && overlap(grabBox, hurtRect(realO))) {
+      // Симетричний розрив (throw tech), якщо обидва натиснули захват на одному тіку
+      if (realO.buf?.b === 'GRAB' && ['stand', 'walk', 'crouch', 'block'].includes(realO.st)) {
+        f.buf = null; realO.buf = null;
+        f.push = -f.face * 2.4; realO.push = -realO.face * 2.4;
+        toNeutral(f); toNeutral(realO);
+        S.ev.push({ e: 'clash', x: (f.x + realO.x) / 2, y: 36 });
+        return true;
+      }
+      beginGrabScene(S, f, realO);
+      return true;
+    }
+    f.st = 'grab_try'; f.t = 0; f.vx = f.face * 0.9; f.buf = null;
+    S.ev.push({ e: 'move', i: f.i, id: CHARS[f.ch].throw, sp: false });
+    return true;
+  }
   const C = CHARS[f.ch];
   if (!cur || cur.sc) {
     for (const sp of C.specials) {
@@ -191,6 +306,9 @@ function act(S, f, o, inp) {
         f.x = Math.min(MAX_X, Math.max(MIN_X, o.x)); f.y = m.tp.h; f.air = true; f.vx = 0; f.vy = -1;
         S.ev.push({ e: 'tp', i: f.i });
       }
+      if (m.a === 'heat' && t === m.su) {
+        S.ev.push({ e: 'beam', i: f.i, k: 'heat' });
+      }
       if (m.proj && t === m.proj.f) {
         S.pr.push({ o: f.i, k: m.proj.k, x: f.x + f.face * 14, y: m.proj.y, vx: m.proj.vx * f.face, t: 0, mv: f.mv });
         S.ev.push({ e: 'proj', i: f.i, k: m.proj.k });
@@ -216,6 +334,15 @@ function act(S, f, o, inp) {
         f.cHits = 0; f.cDmg = 0; f.juggle = 0; f.t = 0;
         if (f.hp <= 0) f.st = 'dizzy'; else { f.st = 'stand'; ground(S, f, o, inp); }
       }
+      break;
+    case 'grab_try':
+      f.vx = f.t < 7 ? f.face * 0.9 : 0;
+      if (f.t >= 20) { toNeutral(f); ground(S, f, o, inp); }
+      break;
+    case 'grab_att':
+      stepGrabScene(S, f, S.F[1 - f.i], inp);
+      break;
+    case 'grab_vic':
       break;
     default: break; // air_hit, dizzy, ko, win, gone, fin_* — керує фізика або сесія
   }
@@ -322,7 +449,7 @@ function applyHit(S, a, d, h, proj, dir) {
   if (d.st === 'atk' && lvl !== 'u') {
     const dm = mv(d);
     if (dm.armor && !d.armorUsed && d.t >= dm.armor[0] && d.t < dm.armor[1] && d.hp - h.dmg > 0) {
-      d.armorUsed = true; d.hp -= h.dmg; d.stop = Math.max(d.stop, 6); if (!proj) a.stop = Math.max(a.stop, 6);
+      d.armorUsed = true; d.hp -= h.dmg; d.stop = Math.max(d.stop, 6); if (!proj && !h.ranged) a.stop = Math.max(a.stop, 6);
       S.ev.push({ e: 'armor', x: hx, y: hy, i: a.i });
       return;
     }
@@ -334,7 +461,7 @@ function applyHit(S, a, d, h, proj, dir) {
     d.st = 'bstun'; d.t = 0; d.stun = h.bs || 10; d.push = kb * 0.8 * dir;
     if (h.chip) d.hp = Math.max(1, d.hp - h.chip);
     d.stop = Math.max(d.stop, 4);
-    if (!proj) { a.stop = Math.max(a.stop, 4); if (atWall) a.push = -kb * 0.8 * dir; }
+    if (!proj && !h.ranged) { a.stop = Math.max(a.stop, 4); if (atWall) a.push = -kb * 0.8 * dir; }
     S.ev.push({ e: 'block', x: hx, y: hy, i: a.i });
     return;
   }
@@ -343,8 +470,8 @@ function applyHit(S, a, d, h, proj, dir) {
   const dmg = Math.max(1, Math.round(h.dmg * Math.max(0.4, 1 - 0.1 * (d.cHits - 1))));
   d.cDmg += dmg;
   d.hp = Math.max(0, d.hp - dmg);
-  const stop = proj ? 5 : h.heavy ? 9 : 6;
-  d.stop = Math.max(d.stop, stop); if (!proj) a.stop = Math.max(a.stop, stop);
+  const stop = (proj || h.ranged) ? 5 : h.heavy ? 9 : 6;
+  d.stop = Math.max(d.stop, stop); if (!proj && !h.ranged) a.stop = Math.max(a.stop, stop);
   const ko = d.hp <= 0;
   const matchPoint = ko && S.ph === 'fight' && S.wins[a.i] + 1 >= WINS_NEEDED && a.hp > 0;
   if (wasDizzy) S.fin.hit = true;
@@ -362,7 +489,7 @@ function applyHit(S, a, d, h, proj, dir) {
     d.frozen = !!h.freeze;
     d.lowHit = !!h.hb && h.hb[1] + h.hb[3] / 2 < 28;
   }
-  if (!proj && atWall && !d.air) a.push = -kb * dir;
+  if (!proj && !h.ranged && atWall && !d.air) a.push = -kb * dir;
   S.ev.push({ e: 'hit', x: hx, y: hy, i: a.i, heavy: !!h.heavy, n: d.cHits, dmg: d.cDmg, ko, grab: !!h.grab });
 }
 
@@ -384,7 +511,10 @@ function resolveHits(S) {
     if (p.vy != null) {
       p.y += p.vy;
       p.vy -= .22;
-      if (p.y < 5) p.dead = true;
+      if (p.y < 5) {
+        p.dead = true;
+        if (p.prop) S.ev.push({ e: 'prop_hit', k: p.k, x: p.x, y: 8, dir: Math.sign(p.vx) || 1 });
+      }
     }
   }
   const pr = S.pr;
@@ -398,8 +528,9 @@ function resolveHits(S) {
     if (p.dead) continue;
     const d = F[1 - p.o];
     if (canBeHit(d) && overlap(projRect(p), hurtRect(d))) {
-      const hit = p.prop ? ARENA_HIT : CHARS[F[p.o].ch].moves[p.mv].proj;
+      const hit = p.prop ? (arenaProps(ARENAS[S.arena])[p.idx]?.hit ?? ARENA_HIT) : CHARS[F[p.o].ch].moves[p.mv].proj;
       applyHit(S, F[p.o], d, hit, true, p.vx > 0 ? 1 : -1);
+      if (p.prop) S.ev.push({ e: 'prop_hit', k: p.k, x: d.x, y: Math.max(16, p.y), dir: Math.sign(p.vx) || 1 });
       p.dead = true;
     } else if (p.x < -20 || p.x > STAGE_W + 20 || p.t > 200) p.dead = true;
   }
@@ -412,22 +543,29 @@ function collapse(f) {
 }
 
 function useProps(S, ins) {
-  const arena = ARENAS[S.arena];
+  const items = arenaProps(ARENAS[S.arena]);
   const candidates = S.F.map((f, i) => {
     if (!(ins[i] & ~f.prev & BTN.USE) || f.stop || f.air || !NEUTRAL.includes(f.st) || (ins[i] & BTN.B)) return -1;
-    return S.props.findIndex((ready, j) => ready && Math.abs(f.x - PROP_POSITIONS[j]) <= PROP_RANGE);
+    let best = -1, bestDist = PROP_RANGE + 1;
+    for (let j = 0; j < items.length; j++) {
+      if (!S.props[j]) continue;
+      const dist = Math.abs(f.x - items[j].x);
+      if (dist <= PROP_RANGE && dist < bestDist) { best = j; bestDist = dist; }
+    }
+    return best;
   });
   for (const f of S.F) {
     const j = candidates[f.i];
     if (j < 0) continue;
+    const item = items[j];
     const other = S.F[1 - f.i];
-    if (j === candidates[other.i] && Math.abs(f.x - PROP_POSITIONS[j]) >= Math.abs(other.x - PROP_POSITIONS[j])) continue;
+    if (j === candidates[other.i] && Math.abs(f.x - item.x) >= Math.abs(other.x - item.x)) continue;
     const dir = Math.sign(other.x - f.x) || f.face;
     S.props[j] = false;
-    S.pr.push({ prop: true, k: arena.kind, o: f.i, x: f.x + 9 * dir, y: arena.y ?? 32,
-      vx: arena.speed * dir, vy: arena.arc ? 3.3 : null, t: 0 });
+    S.pr.push({ prop: true, k: item.kind, idx: j, o: f.i, x: f.x + 9 * dir, y: item.y ?? 32,
+      vx: item.speed * dir, vy: item.arc ? 3.3 : null, t: 0 });
     f.stop = 9;
-    S.ev.push({ e: 'prop', i: f.i, x: f.x, y: 26 });
+    S.ev.push({ e: 'prop', i: f.i, k: item.kind, x: f.x, y: 26 });
   }
 }
 
@@ -462,11 +600,11 @@ function startRound(S) {
   S.F = S.sel.map((slot, i) => newFighter(ROSTER[slot.c].ch, i));
   S.pr = []; S.timer = ROUND_TIME; S.ph = 'intro'; S.pt = 0; S.win = -1; S.to = false;
   S.fin = { by: -1, t: 0, hit: false, done: false };
-  S.props = PROP_POSITIONS.map(() => true);
+  S.props = arenaProps(ARENAS[S.arena]).map(() => true);
 }
 
 function stepSelect(S, ins) {
-  if (!S.sel[0].ok && (ins[0] & ~S.prev[0] & BTN.USE)) {
+  if (ARENAS.length > 1 && !S.sel[0].ok && (ins[0] & ~S.prev[0] & BTN.USE)) {
     S.arena = (S.arena + 1) % ARENAS.length;
     S.ev.push({ e: 'ui_move' });
   }
@@ -558,7 +696,7 @@ export function step(S, in0, in1) {
       if (S.win >= 0 && S.F[S.win].st === 'win') S.F[S.win].t++;
       const p = (ins[0] & ~S.prev[0]) | (ins[1] & ~S.prev[1]);
       if (S.pt > 100 && p & 16) {
-        S.arena = (S.arena + 1) % ARENAS.length;
+        S.arena = ARENAS.length > 1 ? (S.arena + 1) % ARENAS.length : 0;
         S.ph = 'select'; S.pt = 0; S.F = null; S.pr = []; S.sel[0].ok = false; S.sel[1].ok = false;
         S.ev.push({ e: 'ui_ok' });
       }

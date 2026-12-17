@@ -29,7 +29,7 @@ const supermanMoves = {
   z_jk: { n: 'Нога у стрибку', a: 'airK', air: 1, su: 7, ac: 16, rc: 0, dmg: 8, hb: [2, 0, 27, 14], lvl: 'o', hs: 18, bs: 11, kb: 1.6 },
   z_throw: { n: 'Кидок', a: 'throw', su: 5, ac: 2, rc: 22, dmg: 13, hb: [4, 6, 24, 44], lvl: 'u', grab: 1, launch: [2.6, 5.6], heavy: 1 },
   z_frost: { n: 'Крижане дихання', a: 'frost', sp: 1, su: 18, ac: 6, rc: 24, dmg: 5, hb: [8, 22, 44, 23], hs: 38, bs: 10, kb: .4, freeze: 1 },
-  z_spear: { n: 'Тепловий зір', a: 'heat', sp: 1, su: 13, ac: 1, rc: 22, proj: { k: 'heat', f: 13, y: 42, vx: 4.4, dmg: 10, hs: 18, bs: 12, kb: 2.0, chip: 1 } },
+  z_spear: { n: 'Тепловий зір', a: 'heat', sp: 1, su: 13, ac: 7, rc: 22, dmg: 10, hb: [6, 41, 560, 14], hs: 18, bs: 12, kb: 2.0, chip: 1, ranged: 1 },
   z_comet: { n: 'Надзвуковий політ', a: 'comet', sp: 1, su: 12, ac: 12, rc: 22, dmg: 10, hb: [2, 10, 27, 40], launch: [3.0, 4.6], bs: 10, kb: 2.0, chip: 1, vel: [[11, 23, 4.3]], hover: [11, 23, 8], heavy: 1 },
   z_zenith: { n: 'Зліт', a: 'zenith', sp: 1, su: 5, ac: 14, rc: 14, dmg: 13, hb: [0, 18, 22, 46], launch: [1.2, 7.8], bs: 12, kb: 1.8, chip: 1, rise: [1.3, 7.6], untilLand: 1, inv: [0, 9], heavy: 1 },
   z_dive: { n: 'Пікірування', a: 'dive', sp: 1, air: 1, su: 5, ac: 90, rc: 16, dmg: 10, hb: [2, -8, 24, 24], lvl: 'o', launch: [1.6, 4.2], bs: 10, kb: 1.8, chip: 1, hang: 5, rise: [4.0, -6.2], untilLand: 1, heavy: 1 },
@@ -94,12 +94,10 @@ export const CHARS = [
   },
 ];
 
-// Позиція на екрані вибору визначає оформлення. Обидва Хенкоки
-// посилаються на одного бійця CHARS[1] і ті самі команди.
+// У грі активні лише два основні бійці: Супермен і Хенкок.
 export const ROSTER = [
-  { ch: 0, name: CHARS[0].name, title: CHARS[0].title },
-  { ch: 1, name: CHARS[1].name, title: 'Піксельна модель' },
-  { ch: 1, name: 'ХЕНКОК 2', title: 'Спрайтова модель', atlas: true },
+  { ch: 0, name: 'СУПЕРМЕН', title: 'Людина зі сталі', atlas: 'superman-2025' },
+  { ch: 1, name: 'ХЕНКОК', title: 'Герой Лос-Анджелеса', atlas: 'hancock-street' },
 ];
 
 export const FINISHERS = [

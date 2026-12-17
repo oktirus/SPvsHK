@@ -1,0 +1,176 @@
+// Хенкок 4 (Вуличний V2). Атлас 10 × 6 (60 унікальних поз, комірка 288 × 288, півот [144, 272], 1:1 без апскейлу).
+// 0..11  — 12-кадровий спринт Pose-Guided Split-Row NEAR/FAR (4/2 фізика, hat/head X-lock).
+// 12..19 — idle (4, плавне дихання ±2 px), block_high, crouch_enter, crouch_hold (<=38u), crouch_block (<=38u).
+// 20..27 — jump_rise/apex/fall (прямий стрибок без перекручування), land_squat, dash_fwd, dash_back, hit_recoil, knockdown.
+// 28..35 — jab, cross, uppercut, high_kick, low_sweep, air_kick, ground_slam, victory.
+// 36..43 — 8-кадрова вертикальна бойова хода: walk_fwd (4) + walk_back (4).
+// 44..51 — спецприйоми: ram_tackle, knee_strike, hammer_smash, burst_roar, body_hook, crouch_jab (<=38u), air_punch, grab_toss.
+// 52..59 — замахи й реакції: windup_kick, windup_hook, windup_hammer, hit_low, air_hit, getup_rise, dizzy, victory_alt.
+import { CHARS } from '../sim/data.js';
+import { DETAIL, SPR_OX, SPR_OY } from './pixel.js';
+
+export const STREET_CELL = 288;
+export const STREET_COLS = 10;
+export const STREET_ROWS = 6;
+export const STREET_STRIDE = STREET_CELL * STREET_COLS;
+export const STREET_POSES = 60;
+const ANCHOR_X = 144;
+const ANCHOR_Y = 272;
+
+// [замах, контакт, повернення] для всіх 17 прийомів CHARS[1].moves.
+const clips = {
+  h_p:     [[12],       28, [13, 12]],       // Короткий джеб
+  h_p2:    [[53],       48, [14, 12]],       // По корпусу (хук по ребрах)
+  h_h:     [[53, 53],   29, [14, 12]],       // Розмашний (важкий крос)
+  h_h2:    [[54, 54],   46, [23, 12]],       // Молот зверху
+  h_k:     [[52, 52],   31, [52, 12]],       // Чобіт (підйом коліна -> хай-кік -> повернення)
+  h_k2:    [[52],       45, [15, 12]],       // Удар коліном
+  h_cp:    [[18],       49, [18]],           // Чесний тичок із присіду (<= 38u)
+  h_ck:    [[18, 17],   32, [18]],           // Підсічка
+  h_ch:    [[18, 23],   30, [14, 12]],       // Аперкот
+  h_jp:    [[21],       50, [22]],           // Кулак у стрибку
+  h_jk:    [[21],       33, [22]],           // Чобіт у стрибку
+  h_throw: [[53],       51, [14, 12]],       // Кидок
+  h_toss:  [[17, 53],   51, [30, 12]],       // Кидок у небо
+  h_bolt:  [[54, 23],   34, [17, 12]],       // Розлом (замах -> удар по землі)
+  h_ram:   [[24, 3],    44, [23, 12]],       // Таран плечем
+  h_drop:  [[20, 21],   34, [23, 17, 12]],   // Жорстка посадка
+  h_burst: [[17, 23],   47, [15, 12]],       // Ударна хвиля
+};
+
+const sample = (frames, t, length) =>
+  frames[Math.min(frames.length - 1, Math.floor((t * frames.length) / Math.max(1, length)))];
+
+function attackFrame(f) {
+  const m = CHARS[f.ch].moves[f.mv];
+  const [wind, contact, recover] = clips[f.mv] || [[12], 28, [12]];
+  if (f.rt >= 0) return sample(recover, f.rt, m.rc);
+  if (f.mv === 'h_drop' && f.t < 8) return f.t < 4 ? 23 : 20;
+  if (f.t < m.su) return sample(wind, f.t, m.su);
+  if (m.untilLand || f.t < m.su + m.ac) return contact;
+  return sample(recover, f.t - m.su - m.ac, m.rc || 6);
+}
+
+export function streetHancockFrame(f, time, landed = false, variant = 0) {
+  const t = f.t;
+  switch (f.st) {
+    case 'stand':
+      if (landed && t < 5) return 23;
+      return 12 + (Math.floor(time / 9) % 4);
+    case 'walk': {
+      // Відступ назад — завжди вертикальний бойовий крок назад (40..43), без «бігу спиною вперед».
+      if (f.vx * f.face < 0) {
+        return 40 + (Math.floor((t * Math.max(0.9, Math.abs(f.vx))) / 5) % 4);
+      }
+      // Коротке зближення — вертикальний бойовий крок уперед (36..39); тривалий біг (t >= 22) — 12-кадровий Split-Row спринт (0..11).
+      if (t < 22) {
+        return 36 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
+      }
+      return Math.floor(((t - 22) * Math.max(1.0, Math.abs(f.vx))) / 3) % 12;
+    }
+    case 'dash':
+      if (f.dd < 0) return 25;
+      if (t === 0) return 24;
+      if (t < 13) return (t - 1) % 12;
+      return 23;
+    case 'block':
+    case 'bstun':
+      return f.bc ? 19 : 16;
+    case 'crouch':
+      return t < 3 ? 17 : 18;
+    case 'jump':
+      // Прямий атлетичний стрибок (зліт -> пік -> падіння) без перекручування.
+      return f.vy > 2.0 ? 20 : f.vy > -2.0 ? 21 : 22;
+    case 'atk':
+      return attackFrame(f);
+    case 'hit':
+      if (f.stun < 4 && !f.frozen) return 12;
+      return f.lowHit ? 55 : 26;
+    case 'air_hit':
+      return f.vy < 0 && f.y < 14 ? 27 : 56;
+    case 'down':
+    case 'ko':
+      return 27;
+    case 'getup':
+      return sample([27, 57, 18, 17, 12], t, 14);
+    case 'dizzy':
+      return t % 48 < 24 ? 58 : 55;
+    case 'grab_try':
+      return t < 6 ? 14 : t < 14 ? 51 : 12;
+    case 'grab_att':
+      return t < 10 ? 51 : t < 18 ? 45 : t < 25 ? 53 : t < 33 ? 45 : t < 44 ? 54 : t < 54 ? 46 : 23;
+    case 'grab_vic':
+      return t < 18 ? 26 : t < 46 ? 55 : 56;
+    case 'win':
+      return t < 5 ? 12 : t < 32 ? 59 : 35;
+    case 'fin_att':
+      if (variant === 1) return t < 14 ? 23 : t < 48 ? 20 : t < 67 ? 50 : t < 112 ? 34 : 35;
+      if (variant === 2) return t < 20 ? 23 : t < 38 ? 54 : t < 108 ? 47 : 35;
+      return t < 38 ? (Math.floor(t * 0.45) % 12) : t < 46 ? 23 : t < 56 ? 53 : t < 105 ? 30 : 35;
+    case 'fin_vic':
+      return t < 42 ? 58 : t < 62 ? 26 : 56;
+    default:
+      return 12;
+  }
+}
+
+export async function loadStreetHancock() {
+  const img = new Image();
+  img.src = new URL('../../sprites/hancock-street.png', import.meta.url).href;
+  await img.decode();
+  if (img.naturalWidth !== STREET_STRIDE || img.naturalHeight !== STREET_CELL * STREET_ROWS) {
+    throw Error('Невірний розмір атласу Хенкока 4 (Вуличний V2)');
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  return new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+}
+
+// Вибірковий реколор лише нейтрального/темного одягу P2 (худі, шорти, шапка, кросівки -> кобальт-індиго),
+// зі 100% збереженням природного теплого тону шкіри й західних відблисків.
+function recolorStreetP2(buf) {
+  const d = buf.d;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if (mx < 34 || mn > 215) continue;
+    const wCloth = Math.max(0, Math.min(1, (20 - (r - b)) / 20));
+    if (wCloth <= 0.01) continue;
+    const k = wCloth * Math.max(0, Math.min(1, (215 - mn) / 50));
+    if (k <= 0.01) continue;
+    d[i] = Math.round(r * (1 - 0.32 * k));
+    d[i + 1] = Math.round(g * (1 - 0.12 * k));
+    d[i + 2] = Math.min(255, Math.round(b + (b * 0.34 + 34) * k));
+  }
+}
+
+export function drawStreetHancock(buf, atlas, f, pose, time, alt, gap = Infinity, landed = false, frame, variant = 0) {
+  const id = frame ?? streetHancockFrame(f, time, landed, variant);
+  const src = Math.floor(id / STREET_COLS) * STREET_CELL * STREET_STRIDE + (id % STREET_COLS) * STREET_CELL;
+  const dst = new Uint32Array(buf.d.buffer);
+  // На близькій дистанції злегка прибираємо глибокі випади назад, щоб кінцівки не проходили крізь суперника.
+  const near = Math.max(0, Math.min(1, (44 - gap) / 10));
+  const retreat = id === 31 || id === 32 || id === 33 ? 4 : id === 28 || id === 29 || id === 48 || id === 49 ? 2 : 0;
+  // 1:1 піксель-у-піксель без дробового апскейлу й без обертання стрибка (прямий стрибок).
+  const dx = SPR_OX - Math.round(near * retreat * DETAIL) - ANCHOR_X;
+  const dy = SPR_OY + 2 - ANCHOR_Y;
+  const x0 = Math.max(0, dx);
+  const x1 = Math.min(buf.w, dx + STREET_CELL);
+  const y0 = Math.max(0, dy);
+  const y1 = Math.min(buf.h, dy + STREET_CELL);
+
+  for (let y = y0; y < y1; y++) {
+    const sRow = src + (y - dy) * STREET_STRIDE;
+    const dRow = y * buf.w;
+    for (let x = x0; x < x1; x++) {
+      const px = atlas[sRow + (x - dx)];
+      if (px >>> 24) dst[dRow + x] = px;
+    }
+  }
+  if (alt) recolorStreetP2(buf);
+}

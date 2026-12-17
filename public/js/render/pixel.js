@@ -37,11 +37,12 @@ export class PixBuf {
   disc(cx, cy, r, col, shade, outline) { this.capsule(cx, cy, cx, cy, r, col, shade, outline); }
 
   // Заповнення між парами перетинів, включно з увігнутими контурами.
+  // Функція кольору отримує координати пікселя всередині полігона.
   poly(pts, col) {
     const P = pts.map(([x,y]) => [SPR_OX + x * DETAIL, SPR_OY - y * DETAIL]);
     let lo = this.h, hi = 0;
     for (const [,y] of P) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    const xs = [];
+    const xs = [], sample = typeof col === 'function' ? col : null;
     for (let y = Math.ceil(lo); y < hi; y++) {
       xs.length = 0;
       for (let i = 0; i < P.length; i++) {
@@ -49,8 +50,17 @@ export class PixBuf {
         if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
       }
       xs.sort((a,b) => a-b);
-      for (let i = 0; i < xs.length; i += 2)
-        for (let x = Math.ceil(xs[i]); x < xs[i+1]; x++) this.set(x,y,col);
+      for (let i = 0; i < xs.length; i += 2) {
+        const start = Math.ceil(xs[i]);
+        if (sample) {
+          for (let x = start; x < xs[i+1]; x++) {
+            const color = sample(x,y);
+            if (color) this.set(x,y,color);
+          }
+        } else {
+          for (let x = start; x < xs[i+1]; x++) this.set(x,y,col);
+        }
+      }
     }
   }
 

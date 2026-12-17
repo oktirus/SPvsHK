@@ -1,4 +1,5 @@
 import { newSession, step, BTN, INTRO_LEN } from '../public/js/sim/core.js';
+import { ROSTER } from '../public/js/sim/data.js';
 
 // 'DFP' → бітова маска. F/B — відносно гравця, що дивиться праворуч (P1 на старті).
 export function bits(tok, face = 1) {
@@ -22,8 +23,13 @@ export function bits(tok, face = 1) {
 export function fightSession(c0 = 0, c1 = 1) {
   const S = newSession();
   step(S, 0, 0);
-  if (S.sel[0].c !== c0) { step(S, c0 === 1 ? BTN.R : BTN.L, 0); step(S, 0, 0); }
-  if (S.sel[1].c !== c1) { step(S, 0, c1 === 2 ? BTN.R : BTN.L); step(S, 0, 0); }
+  const first = (c0 - S.sel[0].c + ROSTER.length) % ROSTER.length;
+  const second = (c1 - S.sel[1].c + ROSTER.length) % ROSTER.length;
+  // Вирівнюємо номер кадру у сценаріях із різними слотами.
+  for (let i = 0; i < ROSTER.length - 1; i++) {
+    step(S, i < first ? BTN.R : 0, i < second ? BTN.R : 0);
+    step(S, 0, 0);
+  }
   step(S, BTN.P, BTN.P);
   let guard = 0;
   while (S.ph !== 'fight' && guard++ < 400) step(S, 0, 0);

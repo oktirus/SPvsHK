@@ -1,0 +1,4 @@
+interface:
+  display_name: "SPvsHK · NB3/Chroma Спрайт-пайплайн"
+  short_description: "Нарізка, аудит альфа-країв, деспіл хромакею та 60fps порівняння 2D-спрайтів"
+  default_prompt: "Застосуй $nb3-sprite-pipeline для аудиту, нарізки й порівняння 2D спрайт-аркушів бійця в SPvsHK."

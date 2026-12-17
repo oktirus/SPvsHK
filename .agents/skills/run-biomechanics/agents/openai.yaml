@@ -1,0 +1,4 @@
+interface:
+  display_name: "SPvsHK · Біомеханіка бігу 12f"
+  short_description: "12-фазний Pose-Guided Split-Row NEAR/FAR пайплайн бігу для 2D-спрайтів"
+  default_prompt: "Застосуй $run-biomechanics і згенеруй 12-фазні NEAR/FAR біомеханічні гайди бігу."

@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Java ME пози</title>
+<body style="margin:0;background:#20203a;color:#eee;font:14px sans-serif">
+<canvas id="c"></canvas>
+<script type="module">
+import { loadJavaHancock } from '../../js/render/hancock-java.js';
+const names = (new URL(location).searchParams.get('p') || 'boot,poke,sweep,grab,under,hoist').split(',');
+const Z = +(new URL(location).searchParams.get('z') || 4);
+const atlas = await loadJavaHancock();
+const [w, h] = [96, 80];
+const c = document.getElementById('c');
+c.width = names.length * w * Z; c.height = (h + 14) * Z;
+const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+names.forEach((n, k) => {
+  const r = atlas[n]; const cv = document.createElement('canvas'); cv.width = r.w; cv.height = r.h;
+  const im = new ImageData(r.w, r.h);
+  const px = new Uint32Array(im.data.buffer);
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) px[y * r.w + x] = r.pixels[r.offset + y * r.stride + x];
+  cv.getContext('2d').putImageData(im, 0, 0);
+  g.drawImage(cv, k * w * Z, 0, r.w * Z, r.h * Z);
+  g.fillStyle = '#ffd36b'; g.font = '16px sans-serif'; g.fillText(n, k * w * Z + 8, (h + 10) * Z);
+});
+document.title = 'ready';
+</script>

@@ -59,12 +59,13 @@ function guard(p, f, gap) {
 }
 
 export function stagePose(f, other, x, gap, time, prev) {
-  const same = prev && prev.fighter===f && prev.face===f.face;
+  const sameFighter = prev?.fighter===f;
+  const same = sameFighter && prev.face===f.face;
   const changed = same && (prev.st!==f.st || prev.mv!==f.mv || prev.t>f.t ||
     (f.st==='block' && prev.bc!==f.bc) || (f.st==='walk' && prev.vx!==f.vx));
   const entry = changed ? prev.pose : same ? prev.entry : null;
   const elapsed = changed ? 1 : same ? prev.elapsed+Math.max(0,f.t-prev.t) : f.t;
-  const landed = changed ? prev.air && !f.air : same && prev.landed;
+  const landed = sameFighter && !f.air && (prev.air || (!changed && prev.landed));
   if (same && !changed && f.t===prev.t && (f.stop || prev.stop))
     return {...prev,x,stop:f.stop};
 

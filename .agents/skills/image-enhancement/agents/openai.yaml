@@ -1,0 +1,4 @@
+interface:
+  display_name: "生图增强"
+  short_description: "为高控制视觉任务建立设计推理、结构合同与专业质量关卡"
+  default_prompt: "使用生图增强：多页 PPT 先锁定 Presentation Design System、Page Spec 与一致性审计，再生成和质检。"

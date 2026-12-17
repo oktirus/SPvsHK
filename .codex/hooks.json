@@ -1,0 +1,42 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess;root=subprocess.check_output(['git','rev-parse','--show-toplevel'],encoding='utf-8').strip();runpy.run_path(os.path.join(root,'.codex','hooks','spvshk_hooks.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess;root=subprocess.check_output(['git','rev-parse','--show-toplevel'],encoding='utf-8').strip();runpy.run_path(os.path.join(root,'.codex','hooks','spvshk_hooks.py'),run_name='__main__')\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess;root=subprocess.check_output(['git','rev-parse','--show-toplevel'],encoding='utf-8').strip();runpy.run_path(os.path.join(root,'.codex','hooks','spvshk_hooks.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess;root=subprocess.check_output(['git','rev-parse','--show-toplevel'],encoding='utf-8').strip();runpy.run_path(os.path.join(root,'.codex','hooks','spvshk_hooks.py'),run_name='__main__')\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"import os,runpy,subprocess;root=subprocess.check_output(['git','rev-parse','--show-toplevel'],encoding='utf-8').strip();runpy.run_path(os.path.join(root,'.codex','hooks','spvshk_hooks.py'),run_name='__main__')\"",
+            "commandWindows": "python -c \"import os,runpy,subprocess;root=subprocess.check_output(['git','rev-parse','--show-toplevel'],encoding='utf-8').strip();runpy.run_path(os.path.join(root,'.codex','hooks','spvshk_hooks.py'),run_name='__main__')\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

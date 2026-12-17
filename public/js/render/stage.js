@@ -1,6 +1,36 @@
-// Арена «Дахи над портом на світанку» — процедурний піксельний фон із паралаксом.
+// Арени 4K/HD («Дахи над портом», «Міський парк») з паралаксом, динамічними ефектами й інтерактивними предметами.
 import { VIEW_W, VIEW_H, STAGE_W, FLOOR_Y } from '../sim/core.js';
-import { ARENAS, PROP_POSITIONS } from '../sim/arenas.js';
+import { ARENAS, arenaProps } from '../sim/arenas.js';
+
+const ROOFTOP_PROP_INDEX = { ac: 0, brick: 1, barrel: 2, tank: 3 };
+const PARK_PROP_INDEX = { bench: 0, trashbin: 1, hydrant: 2, scooter: 3 };
+const PROP_CELL = 128;
+const PROP_SIZE_U = 32; // 128 px / DETAIL(4) = 32 одиниці арени 1:1
+const BREAK_CELL = 160;
+const BREAK_SIZE_U = 40; // 160 px / DETAIL(4) = 40 одиниць арени 1:1
+
+function loadImg(rel) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = new URL(rel, import.meta.url).href;
+  });
+}
+
+export async function loadRooftopArt() {
+  const [bg, floor, props, propsBreak, parkBg, parkFloor, parkProps, parkPropsBreak] = await Promise.all([
+    loadImg('../../sprites/stage-rooftop-bg.webp'),
+    loadImg('../../sprites/stage-rooftop-floor.webp'),
+    loadImg('../../sprites/rooftop-props.png'),
+    loadImg('../../sprites/rooftop-props-break.png'),
+    loadImg('../../sprites/stage-park-bg.webp'),
+    loadImg('../../sprites/stage-park-floor.webp'),
+    loadImg('../../sprites/park-props.png'),
+    loadImg('../../sprites/park-props-break.png'),
+  ]);
+  return { bg, floor, props, propsBreak, parkBg, parkFloor, parkProps, parkPropsBreak };
+}
 
 function rng(seed) { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
@@ -9,8 +39,7 @@ const HORIZON = 126;
 const FAR_K = 0.2, MID_K = 0.5;
 
 export function buildStage(index = 0) {
-  if (index) return buildAlternate(index);
-  const r = rng(20261211);
+  const r = rng(20261211 + index);
   // --- небо ---
   const [sky, s] = mk(VIEW_W, VIEW_H);
   const bands = ['#171238', '#22184d', '#352062', '#522872', '#7a2f7a', '#a83d74', '#d2566a', '#ee7a5c', '#f9a35e', '#fdc873'];
@@ -104,91 +133,49 @@ export function buildStage(index = 0) {
   // калюжі з відблиском світанку
   for (const px of [120, 300, 455]) { g.fillStyle = '#5b3d78'; g.fillRect(px, fy + 9, 22, 2); g.fillStyle = '#f9a35e'; g.fillRect(px + 5, fy + 9, 8, 1); }
 
-  return { sky, far, mid, floor, fw, mw, clouds: Array.from({ length: 6 }, () => ({ x: r() * 400, y: 8 + r() * 50, w: 22 + r() * 30, v: 0.02 + r() * 0.05 })) };
+  return { index, sky, far, mid, floor, fw, mw, clouds: Array.from({ length: 6 }, () => ({ x: r() * 400, y: 8 + r() * 50, w: 22 + r() * 30, v: 0.02 + r() * 0.05 })) };
 }
 
-function buildAlternate(index) {
-  const r = rng(20261211 + index);
-  const [sky, s] = mk(VIEW_W, VIEW_H);
-  const [far, f] = mk(372, VIEW_H);
-  const [mid, m] = mk(444, VIEW_H);
-  const [floor, g] = mk(STAGE_W, 48);
-  const palette = [
-    ['#4c2630', '#f3a45f', '#83394b', '#512838', '#8e4840', '#f2a66e'],
-    ['#101f35', '#306277', '#1c3b52', '#102333', '#294957', '#6de6cf'],
-    ['#151b3d', '#536c98', '#283858', '#192541', '#3a485e', '#ecb468'],
-    ['#171638', '#565379', '#3c425c', '#26273e', '#434051', '#a4d7e2'],
-  ][index - 1];
-  const [top, low, distant, near, ground, glow] = palette;
-  const skyFade = s.createLinearGradient(0, 0, 0, 145);
-  skyFade.addColorStop(0, top); skyFade.addColorStop(1, low);
-  s.fillStyle = skyFade; s.fillRect(0, 0, VIEW_W, VIEW_H);
-  const box = (ctx, color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-  if (index === 1) {
-    for (let dy = -16; dy <= 16; dy++) {
-      const w = Math.floor(Math.sqrt(256 - dy * dy));
-      box(s, '#ffe2a0', 222 - w, 61 + dy, w * 2, 1);
-    }
-    for (const [ctx, color, step] of [[f, distant, 46], [m, near, 83]]) {
-      for (let x = -14; x < 450; x += step) {
-        const y = 68 + Math.floor(r() * 43), w = step / 3;
-        for (let i = 0; i < 9; i++) box(ctx, color, x - i * 2, y + 6 * i, w + 4 * i, 98 - 6 * i);
-        for (let i = 0; i < 5; i++) box(ctx, distant, x - i, y + 15 + i * 9, w + 3 * i, 1);
-      }
-    }
-  } else if (index === 2) {
-    for (let x = 0; x < 380; x += 25) box(f, distant, x, 0, 4, 145);
-    for (let x = -10; x < 450; x += 77) {
-      box(m, near, x, 50, 61, 100);
-      box(m, ground, x + 5, 58, 51, 65);
-      box(m, '#185b62', x + 9, 64, 43, 53);
-      box(m, glow, x + 16, 68, 2, 42);
-      for (let y = 76; y < 116; y += 9) box(m, distant, x + 12, y, 37, 1);
-      box(m, glow, x + 24, 128, 12, 2);
-    }
-  } else if (index === 3) {
-    box(f, distant, 0, 104, 372, 50);
-    for (let i = 0; i < 95; i++) box(f, low, Math.floor(r() * 372), 108 + Math.floor(r() * 37), 3 + Math.floor(r() * 12), 1);
-    for (let x = -8; x < 445; x += 109) {
-      box(m, near, x + 12, 49, 4, 96);
-      box(m, near, x, 48, 83, 4);
-      box(m, near, x + 70, 52, 1, 28);
-      box(m, glow, x + 12, 46, 5, 2);
-      box(m, near, x + 26, 111, 70, 34);
-      box(m, distant, x + 28, 114, 66, 16);
-      for (let q = x + 30; q < x + 94; q += 5) box(m, near, q, 115, 1, 14);
-    }
-  } else {
-    for (let x = 8; x < 380; x += 66) {
-      const y = 56 + Math.floor(r() * 25);
-      for (let j = 0; j < 8; j++) box(f, distant, x - j, y + j * 7, 22 + j * 2, 95 - j * 7);
-    }
-    for (let x = 4; x < 445; x += 78) {
-      box(m, near, x + 15, 83, 5, 63);
-      box(m, near, x + 40, 83, 5, 63);
-      for (let y = 82; y < 123; y += 6) box(m, distant, x + 11, y, 38, 3);
-      box(m, glow, x + 15, 79, 30, 2);
-      box(m, near, x, 122, 59, 25);
-      box(m, glow, x + 23, 126, 14, 3);
-    }
-  }
-  box(g, near, 0, 13, STAGE_W, 35);
-  box(g, glow, 0, 19, STAGE_W, 1);
-  box(g, ground, 0, 20, STAGE_W, 5);
-  for (let x = 0; x < STAGE_W; x += 24) {
-    box(g, ground, x, 28, 20, 2);
-    if (index !== 1) box(g, distant, x + 16, 16, 5, 2);
-  }
-  return { sky, far, mid, floor, clouds: [] };
+function propSheetRef(kind, art) {
+  if (!art) return null;
+  if (ROOFTOP_PROP_INDEX[kind] != null && art.props) return { idx: ROOFTOP_PROP_INDEX[kind], props: art.props, brk: art.propsBreak };
+  if (PARK_PROP_INDEX[kind] != null && art.parkProps) return { idx: PARK_PROP_INDEX[kind], props: art.parkProps, brk: art.parkPropsBreak };
+  return null;
 }
 
-export function drawProp(ctx, arena, x, y, shot = false) {
+export function drawProp(ctx, arena, x, y, shot = false, art = null, kind = null, time = 0, dir = 1) {
+  const k = kind ?? arena.kind;
+  const ref = propSheetRef(k, art);
+  if (ref) {
+    const spriteIdx = ref.idx;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    if (shot) {
+      ctx.translate(x, y);
+      ctx.rotate(time * 0.24 * (dir || 1));
+      ctx.drawImage(ref.props, spriteIdx * PROP_CELL, 0, PROP_CELL, PROP_CELL, -PROP_SIZE_U / 2, -PROP_SIZE_U / 2, PROP_SIZE_U, PROP_SIZE_U);
+    } else {
+      // Щільна контактна тінь точно під основою предмета (без зазору «паріння»)
+      const rx = k === 'bench' ? 14.5 : k === 'ac' ? 12.5 : k === 'scooter' ? 11.5 : k === 'brick' ? 10.5 : k === 'trashbin' ? 9.5 : k === 'barrel' ? 8.5 : 7.5;
+      ctx.fillStyle = 'rgba(10, 6, 22, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2.0, rx * 1.15, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(8, 4, 18, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2.2, rx * 0.85, 1.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(ref.props, spriteIdx * PROP_CELL, 0, PROP_CELL, PROP_CELL, x - PROP_SIZE_U / 2, y - 29.8, PROP_SIZE_U, PROP_SIZE_U);
+    }
+    ctx.restore();
+    return;
+  }
   x = Math.round(x); y = Math.round(y);
   ctx.fillStyle = '#171124'; ctx.fillRect(x - 6, y - 6, 12, 9);
   ctx.fillStyle = arena.color;
   if (arena.arc) {
     ctx.fillRect(x - 5, y - 4, 9, 6); ctx.fillRect(x - 3, y - 6, 5, 7);
-  } else if (arena.kind === 'crate') {
+  } else if (k === 'crate') {
     ctx.fillRect(x - 5, y - 5, 10, 7);
     ctx.fillStyle = '#704339'; ctx.fillRect(x - 2, y - 4, 1, 5); ctx.fillRect(x + 2, y - 4, 1, 5);
   } else {
@@ -198,18 +185,174 @@ export function drawProp(ctx, arena, x, y, shot = false) {
   }
 }
 
-export function drawProps(ctx, state, cam, time) {
+export function drawProps(ctx, state, cam, time, art = null) {
+  const arena = ARENAS[state.arena];
+  const items = arenaProps(arena);
   state.props.forEach((ready, i) => {
-    if (!ready) return;
-    const x = Math.round(PROP_POSITIONS[i] - cam);
-    const arena = ARENAS[state.arena];
-    drawProp(ctx, arena, x, FLOOR_Y - 3);
-    ctx.fillStyle = arena.color;
-    ctx.fillRect(x - 1, FLOOR_Y - 15 - (Math.floor(time / 14) % 2), 3, 2);
+    if (!ready || !items[i]) return;
+    const item = items[i];
+    const x = item.x - cam;
+    const isSprite = !!propSheetRef(item.kind, art);
+    // Предмети лишаються біля парапету / балюстради (y = FLOOR_Y - 1), створюючи глибину відносно бійців
+    drawProp(ctx, arena, x, isSprite ? FLOOR_Y - 1 : FLOOR_Y - 3, false, art, item.kind, time, 1);
+    // Плавний індикатор інтерактивного предмета над об'єктом
+    const bob = Math.sin(time * 0.14 + i) * 1.4;
+    const offY = item.kind === 'brick' ? 22 : item.kind === 'bench' || item.kind === 'hydrant' ? 26 : item.kind === 'scooter' ? 32 : 30;
+    const iy = isSprite ? FLOOR_Y - offY + bob : FLOOR_Y - 15 - (Math.floor(time / 14) % 2);
+    ctx.fillStyle = '#140d24';
+    ctx.beginPath();
+    ctx.moveTo(x, iy + 3.5); ctx.lineTo(x - 3.2, iy - 1); ctx.lineTo(x + 3.2, iy - 1); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = item.color || arena.color;
+    ctx.beginPath();
+    ctx.moveTo(x, iy + 2.4); ctx.lineTo(x - 2.2, iy - 0.5); ctx.lineTo(x + 2.2, iy - 0.5); ctx.closePath();
+    ctx.fill();
   });
 }
 
-export function drawStage(ctx, st, camX, time) {
+export function drawPropBreak(ctx, b, cam, groundY, art) {
+  const ref = propSheetRef(b.k, art);
+  if (!ref || !ref.brk) return;
+  const col = ref.idx;
+  const row = b.t < 11 ? 0 : 1;
+  const isBurst = b.k === 'tank' || b.k === 'hydrant';
+  const scale = row === 0
+    ? 0.94 + (b.t / 11) * (isBurst ? 0.30 : 0.20)
+    : (isBurst ? 1.22 : 1.06) + ((b.t - 11) / Math.max(1, b.dur - 11)) * (isBurst ? 0.38 : 0.24);
+  const alpha = b.t > b.dur - 11 ? Math.max(0, (b.dur - b.t) / 11) : 1;
+  const x = b.x - cam + (b.dir || 1) * b.t * 0.30;
+  const y = groundY - b.y - (isBurst && row === 1 ? 6 : 0) + (row === 1 && !isBurst ? Math.min(8, (b.t - 11) * 0.42) : 0);
+  const sz = BREAK_SIZE_U * scale;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(
+    ref.brk,
+    col * BREAK_CELL, row * BREAK_CELL, BREAK_CELL, BREAK_CELL,
+    x - sz / 2, y - sz / 2, sz, sz,
+  );
+  ctx.restore();
+}
+
+function drawParkDynamics(ctx, camX, time) {
+  const bgOff = camX * 0.35;
+  // 1. Тепле мерехтливе світіння 4 паркових ліхтарів + золотисті світлячки/пилок
+  const lamps = [[96.25, 70.0], [135.75, 84.0], [267.5, 83.75], [307.5, 69.25]];
+  for (let i = 0; i < lamps.length; i++) {
+    const lx = lamps[i][0] - bgOff;
+    const ly = lamps[i][1];
+    const pulse = 0.85 + 0.15 * Math.sin(time * 0.055 + i * 1.7);
+    const r = (i === 0 || i === 3 ? 13 : 9.5) * pulse;
+    const halo = ctx.createRadialGradient(lx, ly, 0.5, lx, ly, r);
+    halo.addColorStop(0, 'rgba(255, 240, 175, 0.42)');
+    halo.addColorStop(0.45, 'rgba(255, 185, 92, 0.18)');
+    halo.addColorStop(1, 'rgba(255, 150, 60, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(lx, ly, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 2. Живий фонтан у центрі парку: верхній струмінь, каскади, бризки й брижі води
+  const fx = 201.6 - bgOff;
+  const fGlow = ctx.createRadialGradient(fx, 102, 2, fx, 102, 26);
+  fGlow.addColorStop(0, 'rgba(175, 245, 255, 0.24)');
+  fGlow.addColorStop(1, 'rgba(110, 210, 255, 0)');
+  ctx.fillStyle = fGlow;
+  ctx.fillRect(fx - 26, 72, 52, 44);
+
+  for (let k = 0; k < 10; k++) {
+    const phase = ((time * 0.045 + k * 0.1) % 1);
+    const spread = (k % 2 ? 1 : -1) * (1.1 + (k % 3) * 0.85);
+    const jx = fx + spread * phase * 2.8;
+    const jy = 78 - Math.sin(phase * Math.PI) * 9.5 + phase * 6;
+    ctx.fillStyle = phase < 0.6 ? 'rgba(242, 252, 255, 0.82)' : 'rgba(155, 232, 255, 0.65)';
+    ctx.fillRect(jx - 0.5, jy - 0.5, 1.1, 1.3);
+  }
+  for (let s = 0; s < 8; s++) {
+    const streamX = fx - 9.5 + s * 2.7 + Math.sin(time * 0.12 + s) * 0.35;
+    const dropY = 89 + ((time * 0.58 + s * 4.5) % 24);
+    ctx.fillStyle = 'rgba(218, 248, 255, 0.68)';
+    ctx.fillRect(streamX, dropY, 0.9, 2.8);
+  }
+  const rippleR = 12 + ((time * 0.12) % 14);
+  ctx.strokeStyle = `rgba(210, 245, 255, ${(0.35 * (1 - (rippleR - 12) / 14)).toFixed(2)})`;
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(fx, 112.5, rippleR, 2.1, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 3. Птахи у призахідному небі
+  ctx.strokeStyle = 'rgba(54, 28, 56, 0.65)';
+  ctx.lineWidth = 0.85;
+  for (let b = 0; b < 4; b++) {
+    const bx = ((420 - ((time * (0.14 + b * 0.03) + b * 85) % 460)) + 20) - bgOff * 0.25;
+    const by = 22 + b * 6 + Math.sin(time * 0.07 + b * 2.1) * 2.2;
+    const flap = Math.sin(time * 0.22 + b * 1.9) * 2.0;
+    ctx.beginPath();
+    ctx.moveTo(bx - 3.2, by - flap);
+    ctx.quadraticCurveTo(bx - 1.2, by - 1.4, bx, by);
+    ctx.quadraticCurveTo(bx + 1.2, by - 1.4, bx + 3.2, by - flap);
+    ctx.stroke();
+  }
+
+  // 4. Золоті сутінкові світлячки / вогники довкола дерев
+  for (let m = 0; m < 12; m++) {
+    const mx = 40 + ((m * 37 + Math.sin(time * 0.015 + m * 2.3) * 18) % 340) - bgOff * 0.6;
+    const my = 62 + (m % 5) * 9 + Math.cos(time * 0.025 + m * 1.4) * 4;
+    const a = 0.35 + 0.45 * Math.max(0, Math.sin(time * 0.06 + m * 1.9));
+    ctx.fillStyle = `rgba(255, 228, 128, ${a.toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(mx, my, 0.85, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawParkForegroundLeaves(ctx, camX, time) {
+  // Осіннє листя, що повільно кружляє над променадом парку поверх балюстради
+  for (let i = 0; i < 10; i++) {
+    const lx = (((i * 64 + time * (0.18 + (i % 3) * 0.06)) % 460) - 30) - camX * 0.55;
+    const ly = 56 + ((i * 19 + time * (0.12 + (i % 2) * 0.04)) % 110) + Math.sin(time * 0.05 + i) * 3;
+    const rot = time * 0.05 + i * 1.3;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(246, 152, 68, 0.78)' : i % 3 === 1 ? 'rgba(224, 98, 58, 0.72)' : 'rgba(250, 204, 92, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 1.9, 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+export function drawStage(ctx, st, camX, time, art = null) {
+  if (st.index === 0 && art?.bg && art?.floor) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    // Панорамне небо + порт + крани з м'яким паралаксом 0.35x (1616 px / 4 = 404u)
+    ctx.drawImage(art.bg, -camX * 0.35, 0, 404, VIEW_H);
+    // Ледь помітні живі вогники маяків на портових кранах
+    const blink = Math.sin(time * 0.08) > 0.1;
+    if (blink) {
+      ctx.fillStyle = 'rgba(255, 86, 86, 0.85)';
+      for (const [bx, by] of [[197, 67], [308, 66], [336, 69]]) {
+        const px = bx - camX * 0.35;
+        ctx.fillRect(px - 0.6, by - 0.6, 1.2, 1.2);
+      }
+    }
+    // Передній план: цегляний парапет і бетонний дах 1:1 (2240 px / 4 = 560u = STAGE_W, висота 64u)
+    ctx.drawImage(art.floor, -camX, FLOOR_Y - 36, STAGE_W, 64);
+    ctx.restore();
+    return;
+  }
+  if (st.index === 1 && art?.parkBg && art?.parkFloor) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    // 4K Міський парк: небо + силует міста + фонтан + ліхтарі з паралаксом 0.35x
+    ctx.drawImage(art.parkBg, -camX * 0.35, 0, 404, VIEW_H);
+    drawParkDynamics(ctx, camX, time);
+    // Передній план: кам'яна балюстрада й парковий променад 1:1 (STAGE_W = 560u)
+    ctx.drawImage(art.parkFloor, -camX, FLOOR_Y - 36, STAGE_W, 64);
+    drawParkForegroundLeaves(ctx, camX, time);
+    ctx.restore();
+    return;
+  }
   ctx.drawImage(st.sky, 0, 0);
   for (const c of st.clouds) {
     const x = ((c.x + time * c.v) % 420) - 60, y = Math.floor(c.y);

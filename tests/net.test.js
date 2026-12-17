@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { newSession, step, hashState, BTN, INPUT_MASK } from '../public/js/sim/core.js';
+import { ROSTER } from '../public/js/sim/data.js';
 import { Lockstep } from '../public/js/net/lockstep.js';
 import { createServer } from '../server.js';
 
@@ -189,7 +190,7 @@ test('серверний рахунок спільний для кімнат і 
       for (let f = 0; game.ph !== 'matchEnd'; f++) {
         assert.ok(f < 2200, 'сценарій має завершити матч');
         const bits = [0, 0];
-        if (f === 1) bits[1] = BTN.R; // Хенкок 2
+        if (f === 1 && ROSTER.length > 2) bits[1] = BTN.R; // другий варіант Хенкока за наявності
         if (f === 3) bits.fill(BTN.P);
         if (game.ph === 'fight') {
           const [fighter, rival] = [game.F[winner], game.F[1 - winner]];

@@ -2,6 +2,10 @@
 /.state/
 /.claude/
 /docs/deploy-log.md
+/3Dmodels/
+/Hancock_JavaGame/
+/docs/*Staging/
+/docs/*.mp4
 .env
 .env.*
 *.key

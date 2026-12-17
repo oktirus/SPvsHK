@@ -10,7 +10,7 @@ import { INPUT_MASK, newSession, step } from './public/js/sim/core.js';
 
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(APP_DIR, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // без схожих символів
 const RELAY = new Set(['i', 'h', 'ping', 'pong', 'go']);
 const MAX_ROOMS = 500, MAX_MSG = 256, MAX_MSGS_PER_SEC = 400;

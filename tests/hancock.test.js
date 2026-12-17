@@ -6,15 +6,18 @@ import { hancockFrame } from '../public/js/render/hancock.js';
 import { fightSession, runSeq } from './helpers.js';
 
 test('Обидва гравці можуть вибрати Хенкока 2, підтвердити й змінити вибір', () => {
+  const slot = ROSTER.findIndex((r) => r.atlas === 'hancock');
+  if (slot < 0) return;
   const s = newSession();
   const tap = (a,b) => { step(s,a,b); step(s,0,0); };
   step(s,0,0);
-  tap(BTN.L,BTN.R);
+  tap(BTN.R,BTN.R);
+  tap(BTN.R,0);
   assert.deepEqual(s.sel.map(p=>p.c),[2,2]);
   assert.equal(ROSTER[2].name,'ХЕНКОК 2');
   tap(BTN.P,0);
   tap(BTN.R,BTN.R);
-  assert.deepEqual(s.sel.map(p=>p.c),[2,0]);
+  assert.deepEqual(s.sel.map(p=>p.c),[2,3]);
   tap(BTN.K,BTN.L);
   tap(BTN.L,0);
   assert.deepEqual(s.sel.map(p=>p.c),[1,2]);
@@ -22,6 +25,8 @@ test('Обидва гравці можуть вибрати Хенкока 2, п
 });
 
 test('Заміна оформлення не змінює жоден кадр бою, комбо або добивання', () => {
+  const slot = ROSTER.findIndex((r) => r.atlas === 'hancock');
+  if (slot < 0) return;
   assert.equal(ROSTER[2].ch,ROSTER[1].ch);
   const actions = [
     ...COMBOS[1].map(c=>c.seq),

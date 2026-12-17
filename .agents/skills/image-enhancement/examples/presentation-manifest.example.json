@@ -1,0 +1,39 @@
+{
+  "presentation_design_system": {
+    "deck_intent": "premium Web3 fintech pitch deck",
+    "canvas": {"width": 1920, "height": 1080, "aspect": "16:9"},
+    "safe_area": {"left": 96, "right": 96, "top": 72, "bottom": 72},
+    "grid": {"columns": 12, "gutter": 24, "baseline": 8},
+    "typography": {"display": 88, "h1": 52, "h2": 30, "body": 18, "data": 64},
+    "color_tokens": {"background": "#071126", "accent": "#2D6BFF", "text": "#F5F8FF"},
+    "spacing_tokens": {"page": 96, "module": 24, "card": 16},
+    "component_tokens": {"card": "thin-border-12-radius", "tag": "compact-pill"},
+    "chart_tokens": {"gridline": "low-contrast", "stroke": 2, "series": ["#2D6BFF", "#8B7CFF"]},
+    "template_library": ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10"],
+    "density_rules": {"modules": "2-4", "timeline_stages": "4-7", "architecture_nodes": "5-9"},
+    "consistency_rules": ["fixed margins", "fixed type roles", "fixed card geometry", "fixed chart grammar"]
+  },
+  "pages": [
+    {
+      "page_id": "01",
+      "page_type": "cover",
+      "template": "T01",
+      "background": "dark",
+      "takeaway": "A public network connecting independent game worlds",
+      "headline": "Star Ark",
+      "exclusions": ["extra title", "random logo", "HUD"],
+      "inherited_tokens": {"safe_area": [96, 72], "palette": "deck-default"}
+    },
+    {
+      "page_id": "08",
+      "page_type": "data",
+      "template": "T06",
+      "background": "light",
+      "takeaway": "Economy Studio makes game economies observable and operable",
+      "headline": "From sources to sinks",
+      "exclusions": ["extra KPI", "unverified values", "random cards"],
+      "counts": {"modules": 3},
+      "inherited_tokens": {"safe_area": [96, 72], "palette": "deck-default"}
+    }
+  ]
+}

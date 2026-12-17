@@ -56,11 +56,14 @@ export function makeAI(idx, seed = 12345, skill = 1) {
 
     const r = rnd();
     // захист
-    const threat = (op.st === 'atk' && dist < 70) || S.pr.some((p) => p.o !== idx && Math.abs(p.x - me.x) < 60 && Math.sign(p.vx) === Math.sign(me.x - p.x));
+    const threat = (op.st === 'atk' && (dist < 70 || (op.mv === 'z_spear' && Math.sign(me.x - op.x) === op.face))) || S.pr.some((p) => p.o !== idx && Math.abs(p.x - me.x) < 60 && Math.sign(p.vx) === Math.sign(me.x - p.x));
     if (threat && r < 0.55 * skill) {
       const low = op.st === 'atk' && CHARS[op.ch].moves[op.mv].lvl === 'l';
       const boltIn = S.pr.some((p) => p.o !== idx && p.k === 'quake');
-      if (boltIn && rnd() < 0.5) push(face, [['U', 2], ['', 30]]); else push(face, [[low ? 'DG' : 'G', 14]]);
+      const beamIn = op.st === 'atk' && op.mv === 'z_spear';
+      if (boltIn && rnd() < 0.5) push(face, [['U', 2], ['', 30]]);
+      else if (beamIn && rnd() < 0.45) push(face, [['D', 16]]);
+      else push(face, [[low ? 'DG' : 'G', 14]]);
       return q.shift();
     }
     // антиповітряний удар

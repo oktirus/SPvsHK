@@ -8,6 +8,7 @@ import { drawHancockPrototype } from './model.js';
 const clipNames = { idle: 'Стійка', walk: 'Хода', jab: 'Джеб' };
 const clipLength = { idle: 96, walk: 120, jab: 100 };
 const WIDTH = 600, HEIGHT = 410, FLOOR = 356, ZOOM = 5.45;
+const compareDetails = new URLSearchParams(location.search).get('compare') === 'details';
 
 function createClip(action) {
   const session = newSession();
@@ -87,8 +88,8 @@ function drawPanel(panel, frame, usePrototype, silhouette = false) {
   g.fillRect(x - 52, y + 6, 114, 4);
 
   sprite.clear();
-  if (usePrototype) drawHancockPrototype(sprite, frame.joints, frame.fighter);
-  else drawChar(sprite, 1, frame.joints, false, frame.time, frame.fighter);
+  if (usePrototype && !compareDetails) drawHancockPrototype(sprite, frame.joints, frame.fighter);
+  else drawChar(sprite, 1, frame.joints, false, frame.time, frame.fighter, usePrototype);
   if (silhouette) sprite.silhouette([230, 219, 207]);
   pixels.data.set(sprite.d);
   stampContext.putImageData(pixels, 0, 0);
@@ -109,6 +110,13 @@ let speed = 1, before = performance.now();
 const dial = document.querySelector('#frame');
 const counter = document.querySelector('#frameNumber');
 const playButton = document.querySelector('#play');
+
+if (compareDetails) {
+  document.querySelector('header p').textContent = 'Перший Хенкок до й після правок голови, плеча та рукава';
+  document.querySelector('[data-action=walk]').hidden = true;
+  panels[1].setAttribute('aria-label', 'Перший Хенкок з оновленими деталями');
+  panels[1].nextElementSibling.textContent = 'Після правок';
+}
 
 function preview() {
   const i = Math.floor(position), frames = clips[action];
@@ -159,7 +167,8 @@ export function drawComparison(canvas, action, frameNumber, silhouette = false) 
   g.fillStyle = '#f4efe5'; g.font = '700 39px Segoe UI';
   g.fillText(clipNames[action], 32, 109);
   const frame = clips[action][frameNumber];
-  for (const [i, name] of ['Перший варіант', 'Новий прототип'].entries()) {
+  const names = ['Перший варіант', compareDetails ? 'Після правок' : 'Новий прототип'];
+  for (const [i, name] of names.entries()) {
     const x = 32 + i * 616;
     drawPanel(filePanel, frame, i === 1, silhouette);
     g.drawImage(filePanel, x, 137);

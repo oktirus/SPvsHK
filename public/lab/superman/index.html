@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Супермен 2 — порівняння спрайтів</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0d131d; color: #eef2f8; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 1100px; margin: auto; padding: clamp(16px, 4vw, 48px); }
+    h1 { margin: 12px 0 20px; font-size: clamp(28px, 5vw, 44px); line-height: 1.1; }
+    h2 { margin: 0; font-size: 18px; }
+    a { color: #a5cbff; }
+    button, select { font: inherit; color: inherit; background: #1b2637; border: 1px solid #3a4a63; border-radius: 6px; padding: 6px 11px; }
+    button, select, input { cursor: pointer; }
+    :focus-visible { outline: 2px solid #ffc474; outline-offset: 2px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 17px; margin-bottom: 16px; }
+    input[type="range"] { width: min(100%, 210px); accent-color: #aacbfb; }
+    .models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    section { min-width: 0; background: #161f2c; border: 1px solid #324157; border-radius: 9px; overflow: hidden; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 11px 14px; }
+    header a { font-size: 13px; }
+    canvas { display: block; width: 100%; height: auto; background: #263749; }
+    #status { min-height: 24px; margin: 14px 0 0; }
+    @media (max-width: 660px) {
+      .models { gap: 8px; }
+      header { display: grid; justify-content: start; padding: 7px 8px; }
+      h2 { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../../">← До гри</a>
+    <h1>Супермен 2</h1>
+    <div class="controls">
+      <label>Рух <select id="action" disabled>
+        <option value="walk">Хода</option>
+        <option value="idle">Стійка</option>
+        <option value="jab">Джеб</option>
+        <option value="kick">Удар ногою</option>
+        <option value="jump">Стрибок</option>
+        <option value="flight">Надзвуковий політ</option>
+        <option value="beam">Тепловий зір</option>
+        <option value="block">Блок</option>
+      </select></label>
+      <button type="button" id="toggle" disabled>Пауза</button>
+      <label><input type="checkbox" id="slow" checked disabled> ½ швидкості</label>
+      <label><input type="checkbox" id="checker" disabled> Шахівниця</label>
+      <label>Кадр <input type="range" id="frame" min="0" max="99" value="0" disabled></label>
+    </div>
+    <div class="models">
+      <section><header><h2>Ideogram</h2><a href="../../sprites/superman-ideogram.png">Атлас PNG</a></header><canvas id="ideogram" width="432" height="322" aria-label="Анімація Ideogram"></canvas></section>
+      <section><header><h2>Qwen-Image</h2><a href="../../sprites/superman-qwen.png">Атлас PNG</a></header><canvas id="qwen" width="432" height="322" aria-label="Анімація Qwen-Image"></canvas></section>
+    </div>
+    <p id="status" role="status">Завантаження спрайтів…</p>
+  </main>
+  <script type="module" src="preview.js"></script>
+</body>
+</html>

@@ -11,21 +11,22 @@
 <div id="app">
   <canvas id="game" tabindex="0" aria-label="Ігрове поле"></canvas>
 
-  <div id="menu" class="overlay">
+  <div id="menu" class="overlay sf6-card">
+    <div class="street-tag">STREET INK · ARCADE FIGHTER</div>
     <h1>ДАХИ НАД ПОРТОМ</h1>
-    <p class="tagline">Супермен проти Хенкока · піксельний файтинг 1 на 1</p>
+    <p class="tagline">Супермен проти Хенкока · 1 на 1</p>
     <p id="onlineScore" class="online-score">Завантаження онлайн-рахунку…</p>
     <div class="buttons">
-      <button data-act="cpu">Проти комп'ютера</button>
-      <button data-act="local">Удвох на одній клавіатурі</button>
-      <button data-act="host">Онлайн: створити кімнату</button>
-      <button data-act="join">Онлайн: приєднатися за кодом</button>
-      <button data-act="moves">Прийоми та керування</button>
+      <button class="primary" data-act="cpu"><span>Проти комп'ютера</span></button>
+      <button data-act="local"><span>Удвох на одній клавіатурі</span></button>
+      <button data-act="host"><span>Онлайн: створити кімнату</span></button>
+      <button data-act="join"><span>Онлайн: приєднатися за кодом</span></button>
+      <button data-act="moves"><span>Прийоми та керування</span></button>
     </div>
     <p class="small">Звук: <button id="mute" class="link">увімкнено</button></p>
   </div>
 
-  <div id="lobby" class="overlay hidden">
+  <div id="lobby" class="overlay sf6-card hidden">
     <h2 id="lobbyTitle">Онлайн-гра</h2>
     <div id="hostBox" class="hidden">
       <p>Код кімнати — надішліть його супернику:</p>
@@ -36,22 +37,22 @@
     <div id="joinBox" class="hidden">
       <p>Введіть код кімнати:</p>
       <input id="codeInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE" aria-label="Код кімнати">
-      <div class="buttons row"><button id="joinGo">Приєднатися</button></div>
+      <div class="buttons row"><button id="joinGo" class="primary"><span>Приєднатися</span></button></div>
       <p id="joinStatus" class="status"></p>
     </div>
-    <div class="buttons row"><button data-act="back">Назад</button></div>
+    <div class="buttons row"><button data-act="back"><span>Назад</span></button></div>
   </div>
 
-  <div id="moves" class="overlay hidden">
+  <div id="moves" class="overlay sf6-card hidden">
     <h2>Прийоми та керування</h2>
     <div id="movesBody"></div>
-    <div class="buttons row"><button data-act="back">Назад</button></div>
+    <div class="buttons row"><button data-act="back"><span>Назад</span></button></div>
   </div>
 
-  <div id="notice" class="overlay hidden">
+  <div id="notice" class="overlay sf6-card hidden">
     <h2 id="noticeTitle"></h2>
     <p id="noticeText"></p>
-    <div class="buttons row"><button data-act="back">У меню</button></div>
+    <div class="buttons row"><button data-act="back"><span>У меню</span></button></div>
   </div>
 
   <div id="hint" class="hidden">Esc — меню</div>
