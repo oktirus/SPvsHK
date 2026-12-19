@@ -14,13 +14,21 @@ const blue = ramp('071229 112b4a 204e78 497ea2');
 const red = ramp('330d23 73102c b91d35 f44547');
 const gold = ramp('663428 a56b3e e9b760 ffe69f');
 const silver = ramp('2a2d3b 686e7c c4c2af fffbd9');
+const blonde = ramp('7a511c b88232 e8bc54 ffe794');
+const olive = ramp('151f18 293b2c 435c44 6d8a6c');
+const denim = ramp('131d36 23375e 3a588a 6386ba');
+const whiteSuit = ramp('4a5368 8691a8 c4cde0 f2f6ff');
 const PAL = [
   { skin: ramp('662d32 a95543 e4946c ffd3a7'), suit: blue, trim: red, line: gold },
   { skin: ramp('361827 673332 a65e45 e09467'), suit: steel, trim: steel, line: silver },
+  { skin: ramp('662d32 a95543 e4946c ffd3a7'), suit: blue, trim: red, line: gold, hair: blonde },
+  { skin: ramp('662d32 a95543 e4946c ffd3a7'), suit: olive, trim: denim, line: gold, hair: blonde },
 ];
 const ALT = [
   { ...PAL[0], suit: steel, trim: ramp('15192a 394354 738096 b1bed1') },
   { ...PAL[1], suit: ramp('1f2638 414860 697489 a9b2c0'), line: gold },
+  { ...PAL[2], suit: whiteSuit, trim: red, line: gold, hair: blonde },
+  { ...PAL[3], suit: ramp('1f131d 422132 6b334c 9e5472'), trim: steel, line: silver, hair: blonde },
 ];
 const along = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
@@ -58,41 +66,51 @@ function muscle(b,a,z,r,c,lower=false) {
   return p;
 }
 
-function leg(b,J,side,c,heavy) {
+function leg(b,J,side,c,ch) {
   const k=J['kn'+side], f=J['ft'+side], boot=c.trim;
-  const r=heavy?3.56:3.36;
-  const thigh=muscle(b,J.hip,k,r,c.suit);
-  thigh(c.suit[1],-r*.6,1, -r*.34,6, -r*.55,10, -r*.48,6);
-  thigh(c.suit[3],-.95*r,3.7, -.87*r,5, -.65*r,4.3);
+  const heavy = ch === 1;
+  const hero = ch === 0 || ch === 2;
+  const r = heavy ? 3.56 : ch === 2 ? 2.95 : ch === 3 ? 3.15 : 3.36;
+  const thighCol = ch === 2 ? c.skin : ch === 3 ? c.trim : c.suit;
+  const shinCol = ch === 2 ? c.skin : ch === 3 ? c.trim : c.suit;
+  const thigh=muscle(b,J.hip,k,r,thighCol);
+  thigh(thighCol[1],-r*.6,1, -r*.34,6, -r*.55,10, -r*.48,6);
+  thigh(thighCol[3],-.95*r,3.7, -.87*r,5, -.65*r,4.3);
   const ankle=along(f,k,.11);
-  muscle(b,k,ankle,r*.73,c.suit,true);
-  if (!heavy) {
+  muscle(b,k,ankle,r*.73,shinCol,true);
+  if (hero) {
     const top=along(k,f,.23);
     const shin=muscle(b,top,ankle,r*.74,boot,true);
     shin(boot[2], -2.1,0, -.6,-1.8, 2,0, 0,1);
     shin(boot[4], -2.1,0, -.6,-1.8, 1.1,-.4, -.6,-1.1);
+  } else if (ch === 3) {
+    const top = along(k, f, .48);
+    muscle(b, top, ankle, r * .75, steel, true);
   }
-  b.disc(...k,r*.61,c.suit[1],c.suit[0]);
+  b.disc(...k,r*.61,thighCol[1],thighCol[0]);
   const cap=pen(b,k,J.up);
-  cap(c.suit[2], -1.5,.9, .8,1.8, 2,.7, 1,-1.2, -.6,-1.4);
-  cap(c.suit[3], -1.3,1, .8,1.8, 1.8,.7, .4,1);
+  cap(thighCol[2], -1.5,.9, .8,1.8, 2,.7, 1,-1.2, -.6,-1.4);
+  cap(thighCol[3], -1.3,1, .8,1.8, 1.8,.7, .4,1);
   const kick=Math.min(1,Math.max(0,(f[0]-k[0])/12))*Math.min(1,Math.max(0,f[1]/10));
   const kneel = side==='B' && J.footUp[1]>.99 && J.hip[1]<18 && f[0]<J.hip[0]
     ? Math.min(1,Math.max(0,f[1]/5)) : 0;
   const angle = kneel*.94 - (J.footUp[1]>.94 ? kick*.9 : 0);
+  const shoeCol = ch === 3 ? steel : boot;
   const p=pen(b,f,angle ? [Math.sin(angle),Math.cos(angle)] : J.footUp);
   p(OUT,-2.2,-.45,-2.2,2.7,1.4,3.7,3.1,2.1,5.9,1.5,6.6,.2,6,-.45);
-  p(boot[1],-1.9,.15,-1.9,2.6,1.2,3.35,3,1.8,5.6,1.4,6.1,.2);
-  p(boot[2],-.6,.4,.35,2.8,2.6,1.85,5.5,1.4,6,.45,3,.45);
-  p(boot[3],1.2,2.8,2.8,2,5.5,1.5,5.9,.94,3,1.3);
-  p(boot[4],3.2,1.8,5.5,1.48,5.7,1.2);
-  p(boot[0],-1.8,.4,6,.45,6,0,-1.8,0);
-  p(boot[3],-1.9,.5,-.2,.4,-.2,.1,-1.9,.2);
+  p(shoeCol[1],-1.9,.15,-1.9,2.6,1.2,3.35,3,1.8,5.6,1.4,6.1,.2);
+  p(shoeCol[2],-.6,.4,.35,2.8,2.6,1.85,5.5,1.4,6,.45,3,.45);
+  p(shoeCol[3],1.2,2.8,2.8,2,5.5,1.5,5.9,.94,3,1.3);
+  p(shoeCol[4],3.2,1.8,5.5,1.48,5.7,1.2);
+  p(shoeCol[0],-1.8,.4,6,.45,6,0,-1.8,0);
+  p(shoeCol[3],-1.9,.5,-.2,.4,-.2,.1,-1.9,.2);
 }
 
-function arm(b,J,side,c,heavy,refine=false) {
+function arm(b,J,side,c,ch,refine=false) {
   const a=J['sh'+side], e=J['el'+side], h=J['ha'+side];
-  const r=heavy?2.87:2.67, cloth=c.suit;
+  const heavy = ch === 1;
+  const slim = ch === 2;
+  const r = heavy ? 2.87 : slim ? 2.25 : ch === 3 ? 2.45 : 2.67, cloth = c.suit;
   muscle(b,a,e,r,cloth);
   if (refine) lightHancockSleeve(b,a,e,r,cloth);
   const p=pen(b,a,J.up);
@@ -125,9 +143,13 @@ function arm(b,J,side,c,heavy,refine=false) {
   q(g[3],-.9,-.45,.2,.5,1.2,.44);
 }
 
-function torso(b,J,c,heavy,face) {
+function torso(b,J,c,ch,face) {
   const penAtHip=pen(b,J.hip,J.up), a=c.suit;
-  const p=(col,...coords)=>penAtHip(col,...coords.map((v,i)=>i%2?v*(heavy?1.05:.97):v*(heavy ? .83 : .79)));
+  const heavy = ch === 1;
+  const street = ch === 1 || ch === 3;
+  const wx = heavy ? .83 : ch === 2 ? .67 : ch === 3 ? .72 : .79;
+  const wy = heavy ? 1.05 : ch === 2 ? .92 : ch === 3 ? .95 : .97;
+  const p=(col,...coords)=>penAtHip(col,...coords.map((v,i)=>i%2?v*wy:v*wx));
   p(OUT, -5,-2, -5.6,6, -9.4,15, -8,18, -3,20, 2,20, 8.8,17.6, 9,13, 5.4,5, 5.7,-1, 1,-3);
   p(a[0], -4.8,-1, -5,6, -8.8,15, -4,19.4, 2,19.4, 8.4,17, 8.6,13, 5,5, 5,-1, 0,-2);
   p(a[1],-5,2,-5,7,-8,15,0,19,8,16,8,12,5,7,4,2,1,.5);
@@ -144,7 +166,7 @@ function torso(b,J,c,heavy,face) {
   p(a[3],-6,17,-3,19,1,18,1,16,-5,15);
   p(a[3],3,17,6,18,8,16,8.2,14,6,15);
   p(a[4],4,17,6,17.7,7.4,16.6);
-  if (heavy) {
+  if (street) {
     p(a[1],-7,15,2,13,8,15,8,12,4,10.8,2,11.5,-4,10.8);
     p(a[0],-7,15,-4,19,2,16,7,19,8,16,2,13);
     p(c.line[2],-8.4,17,-4,19,2,16,7,19,8.7,17,7,18.3,2,15.3,-4,18.3,-8.4,16.4);
@@ -195,7 +217,7 @@ function head(b,J,c,ch,refine=false) {
   p(g[3],2.35,-2.56,3.28,-2.51,2.95,-2.81);
   p(g[2],1.55,-3.25,3.3,-3.1,3.1,-3.8,2.6,-4,1.8,-3.88);
   p(g[3],2,-3.2,3.25,-3.15,2.95,-3.52);
-  if (ch) {
+  if (ch === 1) {
     p(OUT,-4,0,-3.9,3.1,-2.9,4.7,-1,5.1,2.45,4.9,3.5,3.7,0,3.66,-.4,2,-1.75,1.3,-2.2,-.6);
     p(steel[2],-3.7,2.6,-3,4.1,-1.4,4.7,2,4.4,-.6,4.3,-2.6,3.8);
     p(steel[1],-3.8,2.7,-1,2.25,-.5,1.6,-2.5,1,-3.5,0);
@@ -204,6 +226,15 @@ function head(b,J,c,ch,refine=false) {
     p(steel[3],.53,.76,3.24,.9,2.75,.47,1,.24);
     p(silver[3],1.55,.77,2.35,.86,1.8,.36,1.1,.3);
     p(g[0],-.7,-1.1,.4,-2.6,1.6,-3.8,3,-4,.7,-4.1,-.9,-3);
+  } else if (ch === 2 || ch === 3) {
+    const h = c.hair || blonde;
+    p(OUT,-4.2,-4.4,-4.8,.8,-4.1,3.9,-1.8,5.5,1.8,5.5,3.6,4.2,3.4,2.8,1,3.6,-1.6,2.8,-2.2,-1.2,-3.4,-4.5);
+    p(h[1],-3.9,-3.8,-4.4,.8,-3.7,3.6,-1.5,5.0,1.6,5.0,3.2,3.8,1.2,3.4,-1.5,2.4,-2,-1,-3,-3.8);
+    p(h[2],-3.4,1.5,-3.2,3.4,-1.2,4.6,1.6,4.6,2.8,3.6,.8,3.1,-1.8,2);
+    p(h[3],-2.3,3.5,-1,4.4,1.2,4.3,2,3.5,0,3.3);
+    p(OUT,.6,1.4,1.4,1.6,2.8,1.3,3,0.9,1.8,1.1);
+    p(steel[0],1.6,0.95,2.6,0.9,2.4,0.4,1.8,0.45);
+    p(OUT,2.2,.6,2.9,.5,2.7,-.1,2.2,.1);
   } else {
     p(OUT,-4,-2.7,-4.5,1.5,-3.3,4.3,-1.7,5.2,1.4,5.45,3.35,4.8,3.65,3.45,2.8,2.75,2.6,3.69,1,3.65,-.65,2.9,-1,1.35,-1.1,-.7,-2.4,-.7,-2.8,-2.35);
     p(steel[2],-4,.25,-3.9,2.3,-2.6,4,-.4,4.8,2,4.8,3.4,3.75,1.15,4.15,-2,3.3,-2.6,2,-3.25,2.8);
@@ -218,7 +249,7 @@ function head(b,J,c,ch,refine=false) {
   p(g[1],-2.6,.1,-2.15,.85,-1.32,.56,-1.2,-.95,-1.85,-1.51,-2.25,-1.05);
   p(g[2],-2.6,.1,-2.2,.76,-1.47,.45,-2,.25,-2.1,-.6);
   p(g[0],-2,.1,-1.5,.1,-1.6,-.78,-2,-.73);
-  if (ch && refine) constructHancockFace(b,p,g);
+  if (ch === 1 && refine) constructHancockFace(b,p,g);
 }
 
 // Плащ із поздовжніми складками. Хвиля доходить до подолу із затримкою.
@@ -261,9 +292,11 @@ function cape(b,J,c,time,f) {
 
 export function drawChar(b,ch,J,alt,time,f,refineHancock=true) {
   const c = (alt ? ALT : PAL)[ch];
-  if (!ch) cape(b,J,c,time,f);
+  const hero = ch === 0 || ch === 2;
+  const street = ch === 1 || ch === 3;
+  if (hero) cape(b,J,c,time,f);
   arm(b,J,'B',c,ch);
-  if (!ch) {
+  if (hero) {
     const k=J.knB, f=J.ftB;
     b.capsule(...k,...along(f,k,.16),2.2,OUT,null,OUT);
   }
@@ -272,12 +305,19 @@ export function drawChar(b,ch,J,alt,time,f,refineHancock=true) {
   leg(b,J,'F',c,ch);
   torso(b,J,c,ch,f.face || 1);
   const belt=pen(b,J.hip,J.up);
-  belt(c.suit[1],-4,-.2, .6,-1, 4.2,-.5, 1,-2.35,-1,-2.2);
-  belt(c.suit[2],-3.6,-.45,-1,-1,1,-1.9,-1.8,-1.5);
+  if (ch === 2) {
+    belt(OUT,-5.6,1.2, 5.8,1.2, 7.6,-6.8, -7.2,-6.8);
+    belt(c.trim[1],-5.1,1.0, 5.3,1.0, 7.0,-6.2, -6.7,-6.2);
+    belt(c.trim[2],-2.6,1.0, 4.4,1.0, 5.8,-6.0, -1.8,-6.0);
+    belt(c.trim[3],0.4,0.8, 3.6,0.8, 4.5,-5.8, 1.0,-5.8);
+  } else {
+    belt(ch === 3 ? c.trim[1] : c.suit[1],-4,-.2, .6,-1, 4.2,-.5, 1,-2.35,-1,-2.2);
+    belt(ch === 3 ? c.trim[2] : c.suit[2],-3.6,-.45,-1,-1,1,-1.9,-1.8,-1.5);
+  }
   const p = pen(b,J.neck,J.up);
   p(c.skin[0],-2.6,-1,-2,6,2.4,6,2.5,-2);
   p(c.skin[1],-1.9,4,1.2,4,2,1.2,-1.2,0);
-  if (ch) {
+  if (street) {
     p(c.suit[0],-5,3, 0,1, 5,3, 5,-1, 2,-4, -4,-1);
     p(c.suit[2],-5,3, 0,1, 5,3, 4,2, 0,0, -5,2);
   } else {
@@ -288,11 +328,13 @@ export function drawChar(b,ch,J,alt,time,f,refineHancock=true) {
   const refine = ch === 1 && refineHancock;
   head(b,J,c,ch,refine);
   arm(b,J,'F',c,ch,refine);
-  if (!ch && f.st === 'atk' && f.mv === 'z_spear')
+  if (hero && f.st === 'atk' && (f.mv === 'z_spear' || f.mv === 'sg_beam'))
     b.disc(J.head[0]+3,J.head[1],1,red[3],gold[3]);
 }
 
 export const UI_COLORS = [
   ['#67b9ff', '#ffb08f'],
   ['#ede3ca', '#cedbff'],
+  ['#66d9ff', '#ff647c'],
+  ['#ffe066', '#92d4a8'],
 ];

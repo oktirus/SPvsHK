@@ -190,16 +190,23 @@ input:focus { outline: 2px solid var(--gold); }
 
 #moves.overlay { width: min(94vw, 880px); }
 #movesBody { text-align: left; font-size: 14px; line-height: 1.45; }
-#movesBody table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+#movesBody .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 4px 0 8px; }
+#movesBody table { width: 100%; border-collapse: collapse; margin: 0; }
 #movesBody th, #movesBody td { padding: 5px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: left; vertical-align: top; }
 #movesBody th { color: var(--cyan); font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.35px; }
 #movesBody td.k { font-family: Consolas, "Courier New", monospace; font-size: 13px; color: var(--gold); white-space: nowrap; }
 #movesBody .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 @media (max-width: 700px) {
-  .overlay { padding: 20px 18px; border-radius: 12px; }
-  #movesBody .cols { grid-template-columns: 1fr; }
-  #movesBody td.k { white-space: normal; }
-  button { min-width: 240px; }
+  .overlay { width: min(95vw, 740px); padding: 18px 14px; border-radius: 12px; }
+  #moves.overlay { width: min(96vw, 880px); }
+  #movesBody .cols { grid-template-columns: 1fr; gap: 0; }
+  #movesBody table { font-size: 12px; }
+  #movesBody table.keys-table { min-width: 460px; }
+  #movesBody th, #movesBody td { padding: 4px 5px; }
+  #movesBody td.k { white-space: normal; word-break: break-word; }
+  button { min-width: 220px; width: min(100%, 310px); padding: 11px 16px; }
+  .buttons.row button { min-width: 140px; width: auto; }
+  input { width: min(100%, 260px); font-size: 28px; letter-spacing: 6px; }
 }
 kbd {
   font-family: Consolas, monospace;
@@ -225,4 +232,209 @@ kbd {
   font-weight: 600;
   color: #e4dff8;
   pointer-events: none;
+}
+#practiceBar {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: 470px;
+  z-index: 4;
+}
+#practiceBar button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(10, 9, 20, 0.80);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #dcd6f7;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  transform: none;
+  box-shadow: none;
+}
+#practiceBar button:hover { border-color: var(--cyan); color: #fff; }
+#practiceBar button.on { border-color: var(--cyan); color: var(--gold); background: rgba(0, 62, 84, 0.68); }
+#practiceBar button.warn { border-color: var(--mag); color: #ffd4e5; background: rgba(94, 14, 48, 0.72); }
+
+/* ---------- Сенсорний мобільний геймпад Xbox (Urban Street Ink) ---------- */
+#xboxTouchPad {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#xboxTouchPad button {
+  all: unset;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: none;
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
+}
+#xboxTouchPad .xb-menu {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: 38px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(10, 9, 20, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  color: #f6f4ff;
+  font: 900 20px/1 "Segoe UI", system-ui, sans-serif;
+}
+#xboxTouchPad .xb-menu.active { border-color: var(--cyan); background: rgba(0, 229, 255, 0.26); }
+
+#xboxTouchPad .xb-left {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+#xboxTouchPad .xb-stick {
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(22, 20, 40, 0.58) 0%, rgba(10, 9, 20, 0.36) 70%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+}
+#xboxTouchPad .xb-stick.active { border-color: rgba(0, 229, 255, 0.72); }
+#xboxTouchPad .xb-dir {
+  position: absolute;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+  line-height: 1;
+}
+#xboxTouchPad .xb-u { top: 8px; left: 50%; transform: translateX(-50%); }
+#xboxTouchPad .xb-d { bottom: 8px; left: 50%; transform: translateX(-50%); }
+#xboxTouchPad .xb-l { left: 9px; top: 50%; transform: translateY(-50%); }
+#xboxTouchPad .xb-r { right: 9px; top: 50%; transform: translateY(-50%); }
+#xboxTouchPad .xb-nub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.32), rgba(28, 26, 48, 0.88));
+  border: 2px solid rgba(0, 229, 255, 0.65);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+#xboxTouchPad .xb-right {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+#xboxTouchPad .xb-shoulders { display: flex; gap: 7px; }
+#xboxTouchPad .xb-sh {
+  min-width: 48px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 10px;
+  background: rgba(12, 11, 24, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  color: #f6f4ff;
+  font: 900 12px/1.05 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.4px;
+}
+#xboxTouchPad .xb-sh small { font-size: 8.5px; font-weight: 700; opacity: 0.85; letter-spacing: 0; }
+#xboxTouchPad .xb-lb { border-color: rgba(255, 224, 102, 0.55); color: #ffe066; }
+#xboxTouchPad .xb-lt, #xboxTouchPad .xb-rt { border-color: rgba(0, 229, 255, 0.55); color: #7aefff; }
+#xboxTouchPad .xb-rb { border-color: rgba(255, 168, 76, 0.58); color: #ffbf6b; }
+#xboxTouchPad .xb-sh.active {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: #ffffff;
+}
+
+#xboxTouchPad .xb-diamond { position: relative; width: 142px; height: 142px; }
+#xboxTouchPad .xb-btn {
+  position: absolute;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  font: 900 20px/1 "Segoe UI Black", "Arial Black", system-ui, sans-serif;
+  background: rgba(12, 11, 24, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+#xboxTouchPad .xb-y { top: 0; left: 46px; border-color: #ffd23f; color: #ffd23f; }
+#xboxTouchPad .xb-x { top: 46px; left: 0; border-color: #2998ff; color: #5eb8ff; }
+#xboxTouchPad .xb-b { top: 46px; right: 0; border-color: #ff3b5c; color: #ff6b85; }
+#xboxTouchPad .xb-a { bottom: 0; left: 46px; border-color: #2bd965; color: #5bf08c; }
+#xboxTouchPad .xb-btn.active { transform: scale(0.92); color: #090812; }
+#xboxTouchPad .xb-y.active { background: #ffd23f; box-shadow: 0 0 18px rgba(255, 210, 63, 0.7); }
+#xboxTouchPad .xb-x.active { background: #2998ff; box-shadow: 0 0 18px rgba(41, 152, 255, 0.7); }
+#xboxTouchPad .xb-b.active { background: #ff3b5c; box-shadow: 0 0 18px rgba(255, 59, 92, 0.7); }
+#xboxTouchPad .xb-a.active { background: #2bd965; box-shadow: 0 0 18px rgba(43, 217, 101, 0.7); }
+
+@media (orientation: portrait) {
+  body.touch-pad #app {
+    align-items: flex-start;
+    padding-top: max(54px, env(safe-area-inset-top));
+  }
+  body.touch-pad #practiceBar {
+    top: max(10px, env(safe-area-inset-top));
+    bottom: auto;
+    right: 10px;
+    left: 56px;
+    max-width: none;
+  }
+  body.touch-pad #xboxTouchPad .xb-left,
+  body.touch-pad #xboxTouchPad .xb-right {
+    bottom: max(28px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #xboxTouchPad .xb-stick { width: 108px; height: 108px; }
+  #xboxTouchPad .xb-nub { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+  #xboxTouchPad .xb-diamond { width: 126px; height: 126px; }
+  #xboxTouchPad .xb-btn { width: 44px; height: 44px; font-size: 17px; }
+  #xboxTouchPad .xb-y { left: 41px; }
+  #xboxTouchPad .xb-x { top: 41px; }
+  #xboxTouchPad .xb-b { top: 41px; }
+  #xboxTouchPad .xb-a { left: 41px; }
+  #xboxTouchPad .xb-sh { height: 32px; min-width: 44px; padding: 0 7px; font-size: 11px; }
+  #xboxTouchPad .xb-left, #xboxTouchPad .xb-right { bottom: max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+  body.touch-pad #practiceBar { top: 8px; bottom: auto; right: 10px; max-width: 62vw; }
 }

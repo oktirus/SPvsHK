@@ -25,7 +25,7 @@ export function stagePositions([a,b]) {
 const strikes = {
   jab:'haF', cjab:'haF', airP:'haF', cross:'haB', hook:'haB', body:'haB',
   hammer:'haF', upper:'haB', zenith:'haB', kickR:'ftB', kickF:'ftF',
-  airK:'ftF', sweep:'ftF', knee:'knF',
+  airK:'ftF', sweep:'ftF', knee:'knF', wall:'haB', crossup:'haF', flare:'haF',
 };
 
 // Прив'язати іскри до ударної кінцівки, зокрема на ударах по дузі.

@@ -101,6 +101,14 @@ export function superman2025Frame(f, time, landed = false, variant = 0) {
       return t < 10 ? 53 : t < 22 ? 49 : t < 38 ? 44 : t < 50 ? 52 : 14;
     case 'grab_vic':
       return t < 18 ? 26 : t < 48 ? 57 : 27;
+    case 'drive':
+      return t < 11 ? 49 : t < 18 ? 29 : 12;
+    case 'ultra_try':
+      return t < 7 ? 14 : t < 17 ? 31 : 12;
+    case 'ultra_att':
+      return t < 16 ? 30 : t < 44 ? 44 : t < 58 ? 34 : 14;
+    case 'ultra_vic':
+      return t < 24 ? 26 : t < 56 ? 57 : 27;
     case 'win':
       return t < 5 ? 12 : 35;
     case 'fin_att':

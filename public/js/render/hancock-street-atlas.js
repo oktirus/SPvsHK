@@ -101,6 +101,14 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
       return t < 10 ? 51 : t < 18 ? 45 : t < 25 ? 53 : t < 33 ? 45 : t < 44 ? 54 : t < 54 ? 46 : 23;
     case 'grab_vic':
       return t < 18 ? 26 : t < 46 ? 55 : 56;
+    case 'drive':
+      return t < 11 ? 49 : t < 18 ? 29 : 12;
+    case 'ultra_try':
+      return t < 7 ? 14 : t < 17 ? 44 : 12;
+    case 'ultra_att':
+      return t < 16 ? 30 : t < 42 ? 47 : t < 56 ? 46 : 23;
+    case 'ultra_vic':
+      return t < 24 ? 26 : t < 54 ? 56 : 27;
     case 'win':
       return t < 5 ? 12 : t < 32 ? 59 : 35;
     case 'fin_att':

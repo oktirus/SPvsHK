@@ -102,7 +102,8 @@ export function createServer({ scoreFile } = {}) {
       for (const queue of inputs) queue.delete(frame);
       const match = game.ev.find(event => event.e === 'match' && event.w >= 0);
       if (match) {
-        const hero = game.F[match.w].ch;
+        // Командний онлайн-рахунок [Криптон, Хенкок]: ch 0/2 (Супермен/Супергьорл) → 0, ch 1/3 (Хенкок/Мері) → 1.
+        const hero = game.F[match.w].ch % 2;
         room.score[hero]++;
         total[hero]++;
         saveScore();

@@ -78,6 +78,25 @@ export const POSES = {
   burst_h: P({ hip: [1,22], lean: 15, hd: -12, hF: [20,37], hB: [21,38], fF: [12,0], fB: [-12,0] }),
   slam_w: P({ hip: [0, 26], lean: -8, hF: [4, 62], hB: [0, 34] }),
   slam_h: P({ hip: [2, 16], lean: 40, hF: [17, 2], hB: [0, 18], fF: [10, 0], fB: [-9, 0] }),
+  // --- унікальні пози Супергьорл (wind/airbeam/hover/crossup/flare) та Мері Ембрі (wall/stormbolt/pull/parry) ---
+  wind_w: P({ hip: [-2, 25], lean: -8, hd: 6, hF: [6, 36], hB: [10, 38] }),
+  wind_h: P({ hip: [2, 22], lean: 24, hd: -14, hF: [22, 39], hB: [25, 42], fF: [13, 0], fB: [-12, 0] }),
+  airbeam_w: P({ hip: [0, 25], lean: -4, hd: 6, hF: [-4, 34], hB: [-10, 36], fF: [5, 11], fB: [-8, 8] }),
+  airbeam_h: P({ hip: [1, 24], lean: 18, hd: -20, hF: [-14, 32], hB: [-18, 28], fF: [-4, 10], fB: [-12, 7] }),
+  hover_w: P({ hip: [0, 25], lean: 10, hF: [8, 40], hB: [14, 42], fF: [6, 12], fB: [-8, 9] }),
+  hover_h: P({ hip: [2, 24], lean: 28, hd: -20, hF: [18, 41], hB: [-9, 30], fF: [11, 12], fB: [-13, 7] }),
+  crossup_w: P({ hip: [0, 24], lean: 14, hF: [12, 32], hB: [4, 30], fF: [8, 12], fB: [-8, 9] }),
+  crossup_h: P({ hip: [3, 25], lean: 20, hd: -12, hF: [28, 43], hB: [-8, 35], fF: [12, 4], fB: [-11, 0] }),
+  flare_w: P({ hip: [-1, 23], lean: 14, hd: -10, hF: [4, 32], hB: [6, 31], fF: [9, 0], fB: [-9, 0] }),
+  flare_h: P({ hip: [0, 26], lean: -10, hd: -6, hF: [23, 47], hB: [-21, 45], fF: [13, 0], fB: [-13, 0] }),
+  wall_w: P({ hip: [-5, 22], lean: -6, hd: 8, hB: [-14, 32], hF: [10, 40], fB: [-14, 0] }),
+  wall_h: P({ hip: [6, 22], lean: 32, hd: -22, hB: [33, 39], hF: [6, 30], fF: [15, 0], fB: [-13, 0] }),
+  stormbolt_w: P({ hip: [-1, 25], lean: -6, hd: -10, hF: [8, 59], hB: [-6, 34] }),
+  stormbolt_h: P({ hip: [2, 23], lean: 18, hd: -12, hF: [27, 45], hB: [-10, 32], fF: [12, 0], fB: [-12, 0] }),
+  pull_w: P({ hip: [2, 24], lean: 16, hd: -10, hF: [28, 42], hB: [18, 36] }),
+  pull_h: P({ hip: [-3, 25], lean: -10, hd: 8, hF: [5, 38], hB: [-13, 34], fF: [11, 0], fB: [-13, 0] }),
+  parry_w: P({ hip: [-2, 25], lean: 4, hd: 4, hF: [14, 48], hB: [11, 44], fF: [11, 0], fB: [-11, 0] }),
+  parry_h: P({ hip: [-2, 26], lean: -2, hd: 0, hF: [16, 49], hB: [9, 44], fF: [12, 0], fB: [-11, 0] }),
   // --- добивання ---
   finRise: P({ hip: [0, 27], lean: -8, hF: [15, 50], hB: [-13, 48], fF: [4, 2], fB: [-4, 0] }),
   finCharge: P({ hip: [-1, 26], lean: -4, hF: [13, 37], hB: [11, 31], fF: [6, 0], fB: [-7, 0] }),
@@ -90,7 +109,7 @@ export const POSES = {
 };
 
 // Яку пару «замах/удар» і базову стійку використовує анімація прийому.
-const ANIM_BASE = { cjab: 'crouch', sweep: 'crouch', airP: 'jump', airK: 'jump', dive: 'jump', drop: 'crouch' };
+const ANIM_BASE = { cjab: 'crouch', sweep: 'crouch', airP: 'jump', airK: 'jump', dive: 'jump', drop: 'crouch', airbeam: 'jump', hover: 'jump' };
 
 // Хенкок переносить вагу на опорну ногу й б'є з нижчої стійки.
 const POWER = {
@@ -106,6 +125,8 @@ const POWER = {
 export const BODY = [
   { thigh: 15.5, shin: 15.5, torso: 19, neck: 6, headR: 5.5, uArm: 10.5, fArm: 10.5 },
   { thigh: 15.5, shin: 15.5, torso: 21, neck: 6.5, headR: 6, uArm: 11, fArm: 11 },
+  { thigh: 15.5, shin: 15.5, torso: 17.5, neck: 5.5, headR: 5.0, uArm: 9.5, fArm: 9.5 },
+  { thigh: 15.5, shin: 15.5, torso: 18.5, neck: 5.8, headR: 5.2, uArm: 10.0, fArm: 10.0 },
 ];
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -147,8 +168,9 @@ function contactPose(p, a, gap, blocked) {
 // Поза героя з його стану симуляції. time — кадри рендера (для дихання/похитування).
 export function fighterPose(f, time, entry = null, gap = Infinity, blocked = false) {
   const Z = POSES;
-  const rest = f.ch ? Z.storm : Z.sun, low = f.ch ? Z.stormLow : Z.sunLow;
-  const beat = time * (f.ch ? .078 : .125) + f.i * 2;
+  const heavyStyle = f.ch === 1 || f.ch === 3;
+  const rest = heavyStyle ? Z.storm : Z.sun, low = heavyStyle ? Z.stormLow : Z.sunLow;
+  const beat = time * (heavyStyle ? .078 : .125) + f.i * 2;
   const idle = lerpPose(rest,low,.5 + .5*Math.sin(beat));
   idle.hF[1] += .88*Math.sin(beat-.85);
   idle.hB[1] += .67*Math.sin(beat-.45);
@@ -157,21 +179,21 @@ export function fighterPose(f, time, entry = null, gap = Infinity, blocked = fal
     case 'stand': return idle;
     case 'walk': {
       // Півциклу на опорі. У цей час світова координата стопи незмінна.
-      const stride = f.ch ? 12 : 13;
+      const stride = heavyStyle ? 12 : 13;
       const sign = Math.sign(f.vx)*f.face;
       const phase = (f.t*Math.abs(f.vx)/(2*stride))%1;
       const foot = (home, offset) => {
         const t = (phase + offset)%1;
         const u = t*2-1;
         const forward = u<=0 ? .5-2*t : ease(u)-.5;
-        return [home+sign*stride*forward, u<=0 ? 0 : Math.sin(u*Math.PI)**2*(f.ch?3.4:4.2)];
+        return [home+sign*stride*forward, u<=0 ? 0 : Math.sin(u*Math.PI)**2*(heavyStyle ? 3.4 : 4.2)];
       };
       const swing = Math.sin(phase*2*Math.PI);
       const p = lerpPose(rest,low,.55+.4*Math.cos(phase*4*Math.PI));
       p.fB = foot(-10,sign>0?.25:.75);
       p.fF = foot(9,sign>0?.75:.25);
       p.hip[0] += swing*1.15;
-      p.hip[1] -= f.ch ? .2 : 1.65;
+      p.hip[1] -= heavyStyle ? .2 : 1.65;
       p.lean += 3*sign + 2*swing;
       p.hd -= 3*sign;
       const arms = Math.sin(phase*2*Math.PI-.55);
@@ -227,13 +249,13 @@ export function fighterPose(f, time, entry = null, gap = Infinity, blocked = fal
     case 'down': case 'ko': return Z.down;
     case 'getup': return f.t < 8 ? lerpPose(Z.down, Z.crouch, ease(f.t / 8)) : lerpPose(Z.crouch, idle, ease((f.t - 8) / 6));
     case 'dizzy': return lerpPose(Z.dizzy1, Z.dizzy2, (Math.sin(f.t * 0.075) + 1) / 2);
-    case 'win': return lerpPose(idle, f.ch ? Z.stormWin : Z.win, ease(Math.min(1, f.t / 14)));
+    case 'win': return lerpPose(idle, heavyStyle ? Z.stormWin : Z.win, ease(Math.min(1, f.t / 14)));
     case 'atk': {
       const m = CHARS[f.ch].moves[f.mv];
       const base = entry || Z[ANIM_BASE[m.a]] || (m.crouch ? Z.crouch : idle);
-      const key = suffix => (f.ch && POWER[m.a + suffix]) || Z[m.a + suffix] || base;
+      const key = suffix => (heavyStyle && POWER[m.a + suffix]) || Z[m.a + suffix] || base;
       const w = key('_w');
-      const target = f.mv === 'z_h2' ? { ...key('_h'), hB: [21,54] } : key('_h');
+      const target = (f.mv === 'z_h2' || f.mv === 'sg_h2') ? { ...key('_h'), hB: [21, f.mv === 'sg_h2' ? 52 : 54] } : key('_h');
       const contact = contactPose(target,m.a,gap,blocked);
       const fade = Math.max(0,Math.min(1,(gap-42)/6));
       const h = lerpPose(contact,target,ease(fade));
@@ -336,7 +358,7 @@ export function solve(pose, body) {
   const head = [neck[0] + Math.sin(ha) * body.neck, neck[1] + Math.cos(ha) * body.neck];
   const chest = [hx + Math.sin(la) * body.torso * 0.68, hy + Math.cos(la) * body.torso * 0.68];
   const sh = [neck[0] - Math.sin(la) * 2.5, neck[1] - Math.cos(la) * 2.5];
-  const spread = body.torso === 21 ? 4.6 : 4.2;
+  const spread = body.torso === 21 ? 4.6 : body.torso < 18.5 ? 3.7 : 4.2;
   const reach = Math.min(spread + .5, Math.max(0, pose.hF[0] - sh[0] - 12) * .68);
   const aF = ik(sh[0] - spread + reach, sh[1], pose.hF[0], pose.hF[1], body.uArm, body.fArm, -1);
   const aB = ik(sh[0] + spread, sh[1], pose.hB[0], pose.hB[1], body.uArm, body.fArm, -1);

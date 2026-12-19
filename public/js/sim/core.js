@@ -9,18 +9,49 @@ export const VIEW_W = 320, VIEW_H = 180, STAGE_W = 560, FLOOR_Y = 152;
 export const MIN_X = 16, MAX_X = STAGE_W - 16;
 export const ROUND_TIME = 99 * 60, WINS_NEEDED = 2, FINISH_TIME = 360;
 export const INTRO_FIGHT = 80, INTRO_LEN = 115;
+export const METER_MAX = 500, METER_SEG = 100, EX_COST = 200, DRIVE_COST = 200, ULTRA_COST = 500;
 
 const GRAV = 0.42, PUSH_DECAY = 0.78, MAX_SEP = VIEW_W - 44, JUGGLE_MAX = 5;
-const NO_HIT = ['down', 'getup', 'ko', 'gone', 'fin_att', 'fin_vic', 'win', 'grab_att', 'grab_vic'];
-const NO_PUSH = ['down', 'ko', 'gone', 'fin_att', 'fin_vic', 'grab_att', 'grab_vic'];
+const NO_HIT = ['down', 'getup', 'ko', 'gone', 'fin_att', 'fin_vic', 'win', 'grab_att', 'grab_vic', 'ultra_att', 'ultra_vic'];
+const NO_PUSH = ['down', 'ko', 'gone', 'fin_att', 'fin_vic', 'grab_att', 'grab_vic', 'ultra_att', 'ultra_vic'];
 const NEUTRAL = ['stand', 'walk', 'crouch'];
 
-const mv = (f) => CHARS[f.ch].moves[f.mv];
+function exBoost(m) {
+  const hb = m.hb ? (m.freeze ? [m.hb[0], m.hb[1] - 2, m.hb[2] + 16, m.hb[3] + 4] : m.hb) : null;
+  const proj = m.proj ? { ...m.proj, vx: m.proj.vx * 1.35, dmg: m.proj.dmg + 4, chip: Math.max(2, (m.proj.chip || 0) + 2), heavy: 1, noMeter: 1 } : null;
+  const armor = (m.armor ? [1, m.armor[1]] : (!m.air && !proj && !m.parry ? [2, m.su + 6] : null));
+  return {
+    ...m,
+    su: Math.max(4, m.su - 4),
+    dmg: (m.dmg || 0) + (m.dmg ? 4 : 0),
+    hs: m.hs ? (m.freeze ? 52 : m.hs + 8) : undefined,
+    bs: (m.bs || 10) + 3,
+    chip: m.chip ? Math.max(2, m.chip + 2) : undefined,
+    hb,
+    proj,
+    armor,
+    parry: m.parry ? [1, m.parry[1] + 4] : undefined,
+    inv: m.inv ? [0, m.inv[1] + 4] : undefined,
+    noMeter: 1,
+    ex: 1,
+    heavy: m.parry ? undefined : 1,
+  };
+}
+
+const mv = (f) => {
+  const m = CHARS[f.ch].moves[f.mv];
+  return f.ex && m?.sp ? exBoost(m) : m;
+};
+
+function addMeter(f, amt) {
+  if (amt > 0) f.meter = Math.min(METER_MAX, (f.meter || 0) + amt);
+}
 
 function newFighter(ch, i) {
   return {
-    i, ch, x: STAGE_W / 2 + (i ? 55 : -55), y: 0, vx: 0, vy: 0, push: 0, face: i ? -1 : 1, hp: 100,
-    st: 'stand', t: 0, air: false, mv: null, con: false, hitDone: false, rt: -1, armorUsed: false,
+    i, ch, x: STAGE_W / 2 + (i ? 55 : -55), y: 0, vx: 0, vy: 0, push: 0, face: i ? -1 : 1, hp: 100, meter: 0,
+    st: 'stand', t: 0, air: false, mv: null, ex: false, con: false, hitDone: false, rt: -1, armorUsed: false,
+    wb: 0, hoverUsed: false,
     stun: 0, stop: 0, inv: 0, juggle: 0, cHits: 0, cDmg: 0, bc: false, lowHit: false, frozen: false, hidden: false,
     prev: 255, ev: [], buf: null, dash: 0, dd: 0,
   };
@@ -32,8 +63,57 @@ export function newSession() {
     sel: [{ c: 0, ok: false }, { c: 1, ok: false }], prev: [255, 255],
     F: null, pr: [], arena: 0, props: [], round: 1, wins: [0, 0], timer: ROUND_TIME, win: -1, to: false,
     fin: { by: -1, t: 0, hit: false, done: false },
+    training: null,
     ev: [],
   };
+}
+
+export function enableTraining(S, opts = {}) {
+  S.training = {
+    healDelay: 0,
+    regenMeter: opts.regenMeter ?? true,
+    autoHeal: opts.autoHeal ?? true,
+    fatality: !!opts.fatality,
+  };
+}
+
+export function resetTraining(S, fatalityTest = false) {
+  if (!S.training) enableTraining(S);
+  S.training.fatality = !!fatalityTest;
+  S.training.healDelay = 0;
+  S.wins = fatalityTest ? [1, 0] : [0, 0];
+  S.round = 1;
+  startRound(S);
+  S.ph = 'fight';
+  S.pt = 0;
+  S.F[0].hp = 100;
+  S.F[1].hp = fatalityTest ? 1 : 100;
+  const startMeter = S.training.regenMeter ? METER_MAX : 0;
+  S.F[0].meter = startMeter;
+  S.F[1].meter = startMeter;
+}
+
+export function debugBoxes(S) {
+  if (!S?.F) return { hurt: [], hit: [], grab: [] };
+  const hurt = [], hit = [], grab = [];
+  for (const f of S.F) {
+    if (!f.hidden && f.st !== 'gone') hurt.push({ i: f.i, box: hurtRect(f) });
+    if (f.st === 'atk' && f.rt < 0) {
+      const m = mv(f);
+      if (m.hb && f.t >= m.su && f.t < m.su + m.ac) hit.push({ i: f.i, box: hitRect(f, m) });
+    } else if (f.st === 'drive' && f.t >= 12 && f.t < 17) {
+      hit.push({ i: f.i, box: hitRect(f, { hb: [6, 18, 30, 36] }) });
+    } else if (f.st === 'ultra_try' && f.t >= 8 && f.t < 16) {
+      hit.push({ i: f.i, box: hitRect(f, { hb: [4, 12, 32, 44] }) });
+    }
+    if (f.st === 'grab_try' || (S.training && NEUTRAL.includes(f.st) && f.i === 0)) {
+      grab.push({ i: f.i, box: [f.face > 0 ? f.x + 2 : f.x - 32, f.y + 8, 30, 44] });
+    }
+  }
+  for (const p of S.pr) {
+    hit.push({ i: p.o, box: projRect(p) });
+  }
+  return { hurt, hit, grab };
 }
 
 export function hashState(S) {
@@ -67,22 +147,35 @@ function readInput(S, f, inp) {
     f.ev.push([code, now]);
     if (f.ev.length > 4) f.ev.shift();
   }
-  const btn = pressed & BTN.GRAB ? 'GRAB' : pressed & 64 ? 'H' : pressed & 32 ? 'K' : pressed & 16 ? 'P' : null;
-  if (btn) f.buf = { b: btn, m: motionOf(f, now), t: 8 };
+  const atkPressed = pressed & (BTN.P | BTN.K | BTN.H);
+  const atkDown = inp & (BTN.P | BTN.K | BTN.H);
+  const chordCount = Number(!!(atkDown & BTN.P)) + Number(!!(atkDown & BTN.K)) + Number(!!(atkDown & BTN.H));
+  const btn = pressed & BTN.GRAB ? 'GRAB'
+    : (atkPressed && (atkDown & BTN.K) && (atkDown & BTN.H) && (pressed & (BTN.K | BTN.H)) ? 'KH'
+      : atkPressed && (atkDown & BTN.P) && (atkDown & BTN.K) && (pressed & (BTN.P | BTN.K)) ? 'PK'
+        : pressed & 64 ? 'H' : pressed & 32 ? 'K' : pressed & 16 ? 'P' : null);
+  if (btn) f.buf = { b: btn, m: motionOf(f, now), t: 8, ex: chordCount >= 2, btns: atkDown };
   else if (f.buf && f.stop <= 0 && --f.buf.t <= 0) f.buf = null;
   f.prev = inp;
 }
 
 // ---------- стани ----------
-function startMove(S, f, id) {
+function startMove(S, f, id, ex = false) {
   const m = CHARS[f.ch].moves[id];
-  f.st = 'atk'; f.mv = id; f.t = 0; f.con = false; f.hitDone = false; f.rt = -1; f.armorUsed = false; f.buf = null;
+  f.st = 'atk'; f.mv = id; f.ex = !!ex; f.t = 0; f.con = false; f.hitDone = false; f.rt = -1; f.armorUsed = false; f.buf = null;
+  if (m.hoverDash) f.hoverUsed = true;
   if (!f.air) f.vx = 0;
-  S.ev.push({ e: 'move', i: f.i, id, sp: !!m.sp });
+  if (f.ex) {
+    f.meter = Math.max(0, f.meter - EX_COST);
+    S.ev.push({ e: 'ex', i: f.i, ch: f.ch, x: f.x, y: f.y + 34 });
+  } else if (m.sp) {
+    addMeter(f, 8);
+  }
+  S.ev.push({ e: 'move', i: f.i, id, sp: !!m.sp, ex: f.ex });
 }
 
 function toNeutral(f) {
-  f.st = 'stand'; f.mv = null; f.t = 0; f.vx = 0; f.hidden = false; f.rt = -1;
+  f.st = 'stand'; f.mv = null; f.ex = false; f.t = 0; f.vx = 0; f.hidden = false; f.rt = -1; f.armorUsed = false;
 }
 
 function throwable(d) {
@@ -126,11 +219,13 @@ function beginGrabScene(S, f, o) {
   S.ev.push({ e: 'grab', i: f.i, ch: f.ch, x: (f.x + o.x) / 2, y: 36 });
 }
 
-function grabDmg(S, f, o, dmg, heavy, hitNum, totalDmgSoFar, finalBlow) {
+function grabDmg(S, f, o, dmg, heavy, hitNum, totalDmgSoFar, finalBlow, gainMeter = true) {
+  const minHp = S.training && !S.training.fatality ? 1 : 0;
   const take = finalBlow ? dmg : Math.min(Math.max(0, o.hp - 1), dmg);
-  o.hp = Math.max(0, o.hp - take);
+  o.hp = Math.max(minHp, o.hp - take);
   o.cHits = hitNum;
   o.cDmg = totalDmgSoFar;
+  if (finalBlow && gainMeter) { addMeter(f, 30); addMeter(o, 15); }
   S.ev.push({
     e: 'hit', x: o.x - f.face * 4, y: o.y + 34, i: f.i,
     heavy, n: hitNum, dmg: totalDmgSoFar, ko: o.hp <= 0, grab: true,
@@ -168,8 +263,8 @@ function stepGrabScene(S, f, o, inp) {
       }
     }
     if (t >= 62) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
-  } else {
-    // Хенкок 4 («Вулична розправа»): притягування -> два коліна -> дворучний молот об дах.
+  } else if (f.ch === 1) {
+    // Хенкок («Вулична розправа»): притягування -> два коліна -> дворучний молот об дах.
     if (t <= 13) {
       o.x = f.x + f.face * 16; o.y = 0;
     } else if (t === 14) {
@@ -197,6 +292,207 @@ function stepGrabScene(S, f, o, inp) {
       }
     }
     if (t >= 60) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  } else if (f.ch === 2) {
+    // Супергьорл («Криптоніанська карусель»): акробатичний обліт із 2 ударами ногами й кидком за спину (14 HP).
+    if (t <= 17) {
+      o.x = f.x + f.face * Math.round(17 - t * 0.35);
+      o.y = Math.round((t * 28) / 17);
+    } else if (t === 18) {
+      o.x = f.x + f.face * 11; o.y = 28;
+      grabDmg(S, f, o, 4, false, 1, 4, false);
+    } else if (t <= 33) {
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * Math.round(11 - ((t - 18) * 26) / 15)));
+      o.y = 28;
+    } else if (t === 34) {
+      o.y = 28;
+      grabDmg(S, f, o, 4, true, 2, 8, false);
+    } else if (t <= 49) {
+      f.y = t < 42 ? (t - 34) * 2 : (49 - t) * 2;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x - f.face * 18));
+      o.y = Math.max(0, 28 - Math.round(((t - 34) * 28) / 15));
+    } else if (t === 50) {
+      f.y = 0; o.y = 0;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x - f.face * 20));
+      f.face = o.x >= f.x ? 1 : -1;
+      o.face = -f.face;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 6, true, 3, 14, true);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.4;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 2.5; o.vy = 4.6; o.juggle = 1;
+      }
+    }
+    if (t >= 62) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  } else {
+    // Мері Ембрі («Кухонний нокаут»): різкий удар долонею -> підйом вихором -> пробивний поштовх до краю (14 HP).
+    if (t <= 13) {
+      o.x = f.x + f.face * 15; o.y = Math.round((t * 8) / 13);
+    } else if (t === 14) {
+      o.x = f.x + f.face * 15; o.y = 8;
+      grabDmg(S, f, o, 4, false, 1, 4, false);
+    } else if (t <= 27) {
+      o.x = f.x + f.face * 16;
+      o.y = 8 + Math.round(((t - 14) * 14) / 13);
+    } else if (t === 28) {
+      o.x = f.x + f.face * 16; o.y = 22;
+      grabDmg(S, f, o, 4, true, 2, 8, false);
+    } else if (t <= 45) {
+      o.x = f.x + f.face * 18;
+      o.y = Math.max(0, 22 - Math.round(((t - 28) * 18) / 17));
+    } else if (t === 46) {
+      o.y = 0; o.x = f.x + f.face * 19;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 6, true, 3, 14, true);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.6;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 3.8; o.vy = 3.8; o.wb = 1; o.juggle = 1;
+      }
+    }
+    if (t >= 60) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  }
+}
+
+function beginUltraScene(S, f, o) {
+  f.face = o.x >= f.x ? 1 : -1;
+  o.face = -f.face;
+  const safeMid = Math.max(MIN_X + 28, Math.min(MAX_X - 28, (f.x + o.x) / 2));
+  f.x = safeMid - f.face * 12;
+  o.x = safeMid + f.face * 12;
+  for (const x of [f, o]) {
+    Object.assign(x, {
+      t: 0, y: 0, vx: 0, vy: 0, push: 0, stop: 0, air: false, ex: false,
+      hidden: false, mv: null, buf: null, rt: -1, frozen: false, armorUsed: false, inv: 78,
+    });
+  }
+  f.st = 'ultra_att';
+  o.st = 'ultra_vic';
+  o.cHits = 0; o.cDmg = 0;
+  S.ev.push({ e: 'ultra', i: f.i, ch: f.ch, x: (f.x + o.x) / 2, y: 38, cinematic: true });
+}
+
+function stepUltraScene(S, f, o, inp) {
+  const t = f.t;
+  if (f.ch === 0) {
+    // Супермен («Сила Криптону»): апперкот у повітря -> вертикальний тепловий зір -> сонячний удар у дах (26 HP).
+    if (t <= 13) {
+      o.x = f.x + f.face * 18;
+      o.y = Math.round((t * 36) / 13);
+    } else if (t === 14) {
+      o.x = f.x + f.face * 18; o.y = 36;
+      grabDmg(S, f, o, 6, true, 1, 6, false, false);
+    } else if (t <= 43) {
+      o.x = f.x + f.face * 20; o.y = 38;
+      if (t === 24) S.ev.push({ e: 'beam', i: f.i, k: 'heat' });
+      if (t === 40) grabDmg(S, f, o, 8, true, 2, 14, false, false);
+    } else if (t <= 57) {
+      f.y = t < 50 ? (t - 44) * 3 : (57 - t) * 3;
+      o.x = f.x + f.face * 20;
+      o.y = Math.max(0, 38 - Math.round(((t - 44) * 38) / 13));
+    } else if (t === 58) {
+      f.y = 0; o.y = 0; o.x = f.x + f.face * 21;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 12, true, 3, 26, true, false);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.8;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 3.1; o.vy = 5.4; o.juggle = 1;
+      }
+    }
+    if (t >= 72) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  } else if (f.ch === 1) {
+    // Хенкок («Гнів Лос-Анджелеса»): розгінний апперкот -> грозовий удар зверху -> дворучний розлом (26 HP).
+    if (t <= 13) {
+      o.x = f.x + f.face * 18;
+      o.y = Math.round((t * 32) / 13);
+    } else if (t === 14) {
+      o.x = f.x + f.face * 18; o.y = 32;
+      grabDmg(S, f, o, 6, true, 1, 6, false, false);
+    } else if (t <= 41) {
+      o.x = f.x + f.face * 19; o.y = 34;
+      if (t === 28) S.ev.push({ e: 'tp', i: f.i });
+      if (t === 36) grabDmg(S, f, o, 8, true, 2, 14, false, false);
+    } else if (t <= 55) {
+      f.y = t < 48 ? (t - 42) * 3 : (55 - t) * 3;
+      o.x = f.x + f.face * 20;
+      o.y = Math.max(0, 34 - Math.round(((t - 42) * 34) / 13));
+    } else if (t === 56) {
+      f.y = 0; o.y = 0; o.x = f.x + f.face * 21;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 12, true, 3, 26, true, false);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.8;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 3.1; o.vy = 5.4; o.juggle = 1;
+      }
+    }
+    if (t >= 70) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  } else if (f.ch === 2) {
+    // Супергьорл («Сонячна буря»): швидке коліно -> сонячний спалах у небі -> метеорний кік (26 HP).
+    if (t <= 14) {
+      o.x = f.x + f.face * 16;
+      o.y = Math.round((t * 36) / 14);
+    } else if (t === 15) {
+      o.x = f.x + f.face * 16; o.y = 36;
+      grabDmg(S, f, o, 6, true, 1, 6, false, false);
+    } else if (t <= 42) {
+      o.x = f.x + f.face * 18; o.y = 38;
+      if (t === 28) S.ev.push({ e: 'ex', i: f.i, ch: 2, x: o.x, y: 40 });
+      if (t === 36) grabDmg(S, f, o, 8, true, 2, 14, false, false);
+    } else if (t <= 56) {
+      f.y = t < 49 ? (t - 42) * 3 : (56 - t) * 3;
+      o.x = f.x + f.face * 20;
+      o.y = Math.max(0, 38 - Math.round(((t - 42) * 38) / 14));
+    } else if (t === 57) {
+      f.y = 0; o.y = 0; o.x = f.x + f.face * 20;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 12, true, 3, 26, true, false);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.8;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 3.0; o.vy = 5.6; o.juggle = 1;
+      }
+    }
+    if (t >= 71) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+  } else {
+    // Мері Ембрі («Небесний гнів»): вихор вгору -> небесні блискавки -> пробивний удар у стіну (26 HP).
+    if (t <= 13) {
+      o.x = f.x + f.face * 17;
+      o.y = Math.round((t * 34) / 13);
+    } else if (t === 14) {
+      o.x = f.x + f.face * 17; o.y = 34;
+      grabDmg(S, f, o, 6, true, 1, 6, false, false);
+    } else if (t <= 41) {
+      o.x = f.x + f.face * 18; o.y = 34;
+      if (t === 26) S.ev.push({ e: 'tp', i: f.i });
+      if (t === 36) grabDmg(S, f, o, 8, true, 2, 14, false, false);
+    } else if (t <= 55) {
+      o.x = f.x + f.face * 20;
+      o.y = Math.max(0, 34 - Math.round(((t - 41) * 34) / 14));
+    } else if (t === 56) {
+      f.y = 0; o.y = 0; o.x = f.x + f.face * 21;
+      S.ev.push({ e: 'slam', i: f.i });
+      grabDmg(S, f, o, 12, true, 3, 26, true, false);
+      const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
+      o.inv = 0;
+      if (matchPoint) {
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.8;
+      } else {
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 3.8; o.vy = 4.2; o.wb = 1; o.juggle = 1;
+      }
+    }
+    if (t >= 70) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
   }
 }
 
@@ -228,22 +524,40 @@ function tryCommand(S, f, o, inp, cur) {
   }
   const C = CHARS[f.ch];
   if (!cur || cur.sc) {
+    const btns = b.btns || (b.b === 'H' ? 64 : b.b === 'K' ? 32 : b.b === 'P' ? 16 : 0);
     for (const sp of C.specials) {
-      if (sp.btn !== b.b || !!sp.air !== f.air) continue;
+      const btnBit = sp.btn === 'H' ? 64 : sp.btn === 'K' ? 32 : 16;
+      const matchesBtn = b.b === sp.btn || (b.ex && (btns & btnBit));
+      if (!matchesBtn || !!sp.air !== f.air) continue;
       if (sp.hold ? !(inp & 2) : !b.m.endsWith(sp.motion)) continue;
+      if (C.moves[sp.mv].hoverDash && f.hoverUsed) continue;
       if (C.moves[sp.mv].proj && S.pr.some((p) => p.o === f.i)) continue;
-      startMove(S, f, sp.mv); return true;
+      const useEx = !!(b.ex && f.meter >= EX_COST);
+      startMove(S, f, sp.mv, useEx); return true;
     }
   }
+  if (!cur && !f.air && b.b === 'KH' && f.meter >= ULTRA_COST) {
+    f.meter -= ULTRA_COST;
+    f.st = 'ultra_try'; f.t = 0; f.vx = 0; f.hitDone = false; f.armorUsed = false; f.inv = 9; f.buf = null;
+    S.ev.push({ e: 'ultra', i: f.i, ch: f.ch, x: f.x, y: 38, cinematic: false });
+    return true;
+  }
+  if (!cur && !f.air && b.b === 'PK' && f.meter >= DRIVE_COST) {
+    f.meter -= DRIVE_COST;
+    f.st = 'drive'; f.t = 0; f.vx = 0; f.hitDone = false; f.armorUsed = false; f.buf = null;
+    S.ev.push({ e: 'drive', i: f.i, ch: f.ch, x: f.x, y: 34 });
+    return true;
+  }
+  const singleBtn = b.b === 'KH' ? 'H' : b.b === 'PK' ? 'P' : b.b;
   if (cur) {
-    const nx = cur.chain && cur.chain[b.b];
+    const nx = cur.chain && cur.chain[singleBtn];
     if (nx) { startMove(S, f, nx); return true; }
     return false;
   }
-  if (f.air) { startMove(S, f, C.airN[b.b]); return true; }
+  if (f.air) { startMove(S, f, C.airN[singleBtn]); return true; }
   const fwd = inp & (f.face > 0 ? 8 : 4);
-  if (b.b === 'H' && fwd && Math.abs(o.x - f.x) < 31 && throwable(o)) { startMove(S, f, C.throw); return true; }
-  startMove(S, f, inp & 2 ? C.crouch[b.b] : C.stand[b.b]);
+  if (singleBtn === 'H' && fwd && Math.abs(o.x - f.x) < 31 && throwable(o)) { startMove(S, f, C.throw); return true; }
+  startMove(S, f, inp & 2 ? C.crouch[singleBtn] : C.stand[singleBtn]);
   return true;
 }
 
@@ -306,16 +620,40 @@ function act(S, f, o, inp) {
         f.x = Math.min(MAX_X, Math.max(MIN_X, o.x)); f.y = m.tp.h; f.air = true; f.vx = 0; f.vy = -1;
         S.ev.push({ e: 'tp', i: f.i });
       }
-      if (m.a === 'heat' && t === m.su) {
-        S.ev.push({ e: 'beam', i: f.i, k: 'heat' });
+      if (m.crossup && t === m.crossup.f) {
+        const dir = o.x >= f.x ? 1 : -1;
+        f.x = Math.min(MAX_X, Math.max(MIN_X, o.x + dir * m.crossup.behind));
+        f.y = m.crossup.h; f.air = true; f.vx = 0; f.vy = 0;
+        f.face = o.x >= f.x ? 1 : -1;
+        S.ev.push({ e: 'tp', i: f.i });
+      }
+      if ((m.a === 'heat' || m.a === 'airbeam') && t === m.su) {
+        S.ev.push({ e: 'beam', i: f.i, k: m.a === 'airbeam' ? 'airbeam' : 'heat' });
       }
       if (m.proj && t === m.proj.f) {
-        S.pr.push({ o: f.i, k: m.proj.k, x: f.x + f.face * 14, y: m.proj.y, vx: m.proj.vx * f.face, t: 0, mv: f.mv });
-        S.ev.push({ e: 'proj', i: f.i, k: m.proj.k });
+        const mp = m.proj;
+        S.pr.push({
+          o: f.i, k: mp.k, x: f.x + f.face * 14, y: mp.y, vx: mp.vx * f.face, t: 0, mv: f.mv,
+          hit: { dmg: mp.dmg, hs: mp.hs, bs: mp.bs, kb: mp.kb, chip: mp.chip, heavy: mp.heavy, noMeter: mp.noMeter, windPush: mp.windPush, pull: mp.pull },
+        });
+        S.ev.push({ e: 'proj', i: f.i, k: mp.k });
       }
-      if (f.con && f.buf && !m.air && t >= m.su && (m.chain || m.sc)) tryCommand(S, f, o, inp, m);
+      if ((f.con || m.hoverDash) && f.buf && t >= m.su && (m.chain || m.sc)) tryCommand(S, f, o, inp, m);
       break;
     }
+    case 'drive':
+      f.vx = f.t >= 4 && f.t < 15 && !f.hitDone ? f.face * 2.1 : 0;
+      if (f.t >= 35) { toNeutral(f); ground(S, f, o, inp); }
+      break;
+    case 'ultra_try':
+      f.vx = f.t >= 4 && f.t < 15 && !f.hitDone ? f.face * 4.4 : 0;
+      if (f.t >= 34) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+      break;
+    case 'ultra_att':
+      stepUltraScene(S, f, S.F[1 - f.i], inp);
+      break;
+    case 'ultra_vic':
+      break;
     case 'hit':
       if (--f.stun <= 0) { f.st = 'stand'; f.t = 0; f.cHits = 0; f.cDmg = 0; f.frozen = false; ground(S, f, o, inp); }
       break;
@@ -350,7 +688,7 @@ function act(S, f, o, inp) {
 }
 
 function land(S, f) {
-  f.y = 0; f.vy = 0; f.air = false;
+  f.y = 0; f.vy = 0; f.air = false; f.hoverUsed = false; f.wb = 0;
   if (f.st === 'jump') { f.st = 'stand'; f.t = 0; f.vx = 0; S.ev.push({ e: 'land', i: f.i }); }
   else if (f.st === 'atk') {
     const m = mv(f);
@@ -393,7 +731,14 @@ function resolvePush(S, snap) {
     const s = dx > 0 ? 1 : dx < 0 ? -1 : a.face > 0 ? 1 : -1, ov = (min - ad) / 2;
     a.x -= s * ov; b.x += s * ov;
   };
-  const clamp = (f) => { f.x = Math.min(MAX_X, Math.max(MIN_X, f.x)); };
+  const clamp = (f) => {
+    f.x = Math.min(MAX_X, Math.max(MIN_X, f.x));
+    if (f.wb && f.st === 'air_hit' && (f.x <= MIN_X + 2 || f.x >= MAX_X - 2)) {
+      const wdir = f.x <= MIN_X + 2 ? 1 : -1;
+      f.wb = 0; f.vx = wdir * 2.5; f.vy = 5.4;
+      S.ev.push({ e: 'wall_bounce', x: f.x, y: f.y + 32, dir: wdir });
+    }
+  };
   sep(); clamp(a); clamp(b);
   // якщо когось притиснуло до стіни — зсуваємо іншого на всю глибину перекриття
   if (solid(a) && solid(b) && Math.abs(a.y - b.y) < 44) {
@@ -445,9 +790,22 @@ function applyHit(S, a, d, h, proj, dir) {
   const lvl = h.lvl || 'm', kb = h.kb || 1.5;
   const hx = d.x - dir * 6, hy = d.y + (h.hb ? Math.min(h.hb[1] + h.hb[3] / 2, 50) : 36);
   if (!proj) { a.hitDone = true; a.con = true; }
-  // броня: поглинає один не смертельний удар без оглушення
-  if (d.st === 'atk' && lvl !== 'u') {
-    const dm = mv(d);
+  // контрударна стійка Мері Ембрі («Гнів безсмертної»): поглинає не-неблокований удар і миттєво контратакує
+  if (d.st === 'atk' && !d.air && lvl !== 'u' && mv(d).parry) {
+    const [p0, p1] = mv(d).parry;
+    if (d.t >= p0 && d.t < p1) {
+      a.stop = Math.max(a.stop, 10);
+      if (!proj) a.hitDone = true;
+      if (CHARS[d.ch].moves.m_parry_atk) {
+        d.mv = 'm_parry_atk'; d.ex = false; d.t = 0; d.con = false; d.hitDone = false; d.rt = -1; d.inv = 14; d.stop = 4; d.buf = null;
+      }
+      S.ev.push({ e: 'parry', x: d.x, y: d.y + 34, i: d.i });
+      return;
+    }
+  }
+  // броня: поглинає один не смертельний удар без оглушення (також у Drive та Ultra)
+  if ((d.st === 'atk' || d.st === 'drive' || d.st === 'ultra_try') && lvl !== 'u') {
+    const dm = d.st === 'drive' ? { armor: [2, 17] } : d.st === 'ultra_try' ? { armor: [0, 14] } : mv(d);
     if (dm.armor && !d.armorUsed && d.t >= dm.armor[0] && d.t < dm.armor[1] && d.hp - h.dmg > 0) {
       d.armorUsed = true; d.hp -= h.dmg; d.stop = Math.max(d.stop, 6); if (!proj && !h.ranged) a.stop = Math.max(a.stop, 6);
       S.ev.push({ e: 'armor', x: hx, y: hy, i: a.i });
@@ -457,26 +815,53 @@ function applyHit(S, a, d, h, proj, dir) {
   if (NEUTRAL.includes(d.st) && !d.air && d.prev & 128) { d.st = 'block'; d.bc = !!(d.prev & 2); } // блок затиснуто, але стан ще не оновився
   const blocking = (d.st === 'block' || d.st === 'bstun') && lvl !== 'u' && (d.bc ? lvl !== 'o' : lvl !== 'l');
   const atWall = d.x <= MIN_X + 1 || d.x >= MAX_X - 1;
+  const minHp = S.training && !S.training.fatality ? 1 : 0;
+  if (blocking && h.drive) {
+    // Drive-прорив трощить стоячий і сидячий блок (Guard Crush), відкриваючи суперника під комбо!
+    d.cHits = 1;
+    const gDmg = 8;
+    d.cDmg = gDmg;
+    d.hp = Math.max(minHp, d.hp - gDmg);
+    d.stop = Math.max(d.stop, 10);
+    if (!proj) a.stop = Math.max(a.stop, 10);
+    const ko = d.hp <= 0;
+    const matchPoint = ko && S.ph === 'fight' && S.wins[a.i] + 1 >= WINS_NEEDED && a.hp > 0;
+    d.mv = null; d.ex = false; d.hidden = false; d.rt = -1; d.buf = null;
+    if (matchPoint) { d.st = 'dizzy'; d.t = 0; d.vx = 0; d.push = 2.6 * dir; }
+    else if (ko) { d.st = 'air_hit'; d.t = 0; d.air = true; d.vx = 2.2 * dir; d.vy = 4.5; d.push = 0; d.juggle++; }
+    else { d.st = 'hit'; d.t = 0; d.vx = 0; d.push = 2.8 * dir; d.stun = 34; d.frozen = false; d.lowHit = false; }
+    S.ev.push({ e: 'drive_break', x: hx, y: hy, i: a.i, dmg: gDmg, ko });
+    return;
+  }
   if (blocking) {
-    d.st = 'bstun'; d.t = 0; d.stun = h.bs || 10; d.push = kb * 0.8 * dir;
+    const bPush = h.pull ? -dir * 1.8 : h.windPush ? (kb * 1.35 + h.windPush * 0.12) * dir : kb * 0.8 * dir;
+    d.st = 'bstun'; d.t = 0; d.stun = h.bs || 10; d.push = bPush;
     if (h.chip) d.hp = Math.max(1, d.hp - h.chip);
     d.stop = Math.max(d.stop, 4);
     if (!proj && !h.ranged) { a.stop = Math.max(a.stop, 4); if (atWall) a.push = -kb * 0.8 * dir; }
+    if (!h.noMeter) { addMeter(a, 12); addMeter(d, 18); }
     S.ev.push({ e: 'block', x: hx, y: hy, i: a.i });
     return;
+  }
+  if (!h.noMeter) {
+    const heavyGain = h.heavy || h.sp || proj;
+    addMeter(a, heavyGain ? 35 : 22);
+    addMeter(d, heavyGain ? 16 : 12);
   }
   const wasDizzy = d.st === 'dizzy';
   d.cHits++;
   const dmg = Math.max(1, Math.round(h.dmg * Math.max(0.4, 1 - 0.1 * (d.cHits - 1))));
   d.cDmg += dmg;
-  d.hp = Math.max(0, d.hp - dmg);
+  d.hp = Math.max(minHp, d.hp - dmg);
   const stop = (proj || h.ranged) ? 5 : h.heavy ? 9 : 6;
   d.stop = Math.max(d.stop, stop); if (!proj && !h.ranged) a.stop = Math.max(a.stop, stop);
   const ko = d.hp <= 0;
   const matchPoint = ko && S.ph === 'fight' && S.wins[a.i] + 1 >= WINS_NEEDED && a.hp > 0;
   if (wasDizzy) S.fin.hit = true;
-  d.mv = null; d.hidden = false; d.rt = -1; d.buf = null;
-  if (d.air || h.launch || wasDizzy || (ko && !matchPoint)) {
+  d.mv = null; d.ex = false; d.hidden = false; d.rt = -1; d.buf = null;
+  if (h.wallBounce && !ko && !wasDizzy) {
+    d.st = 'air_hit'; d.t = 0; d.air = true; d.vx = dir * 4.3; d.vy = 2.6; d.wb = 1; d.push = 0; d.juggle++;
+  } else if (d.air || h.launch || wasDizzy || (ko && !matchPoint)) {
     let lx, ly;
     if (h.launch) [lx, ly] = h.launch; else if (d.air) { lx = kb * 0.4 + 0.4; ly = 4.6; } else { lx = 2.0; ly = 4.4; }
     ly = Math.max(2.6, ly - 0.45 * d.juggle);
@@ -484,7 +869,8 @@ function applyHit(S, a, d, h, proj, dir) {
   } else if (matchPoint) {
     d.st = 'dizzy'; d.t = 0; d.vx = 0; d.push = kb * dir;
   } else {
-    d.st = 'hit'; d.t = 0; d.vx = 0; d.push = kb * dir;
+    d.st = 'hit'; d.t = 0; d.vx = 0;
+    d.push = h.pull ? -dir * 4.2 : h.windPush ? (kb + h.windPush * 0.25) * dir : kb * dir;
     d.stun = Math.max(6, (h.hs || 14) - Math.max(0, d.cHits - 3));
     d.frozen = !!h.freeze;
     d.lowHit = !!h.hb && h.hb[1] + h.hb[3] / 2 < 28;
@@ -497,13 +883,34 @@ function resolveHits(S) {
   const F = S.F, hits = [];
   for (let i = 0; i < 2; i++) {
     const a = F[i], d = F[1 - i];
-    if (a.st !== 'atk' || a.hitDone || a.hidden || a.rt >= 0) continue;
-    const m = mv(a);
-    if (!m.hb || a.t < m.su || a.t >= m.su + m.ac) continue;
-    if (!canBeHit(d) || (m.grab && !throwable(d))) continue;
-    if (overlap(hitRect(a, m), hurtRect(d))) hits.push([a, d, m]);
+    if (a.hitDone || a.hidden || !canBeHit(d)) continue;
+    if (a.st === 'atk' && a.rt < 0) {
+      const m = mv(a);
+      if (!m.hb || a.t < m.su || a.t >= m.su + m.ac) continue;
+      if (m.grab && !throwable(d)) continue;
+      if (overlap(hitRect(a, m), hurtRect(d))) hits.push([a, d, m, 'atk']);
+    } else if (a.st === 'drive' && a.t >= 12 && a.t < 17) {
+      const m = { hb: [6, 18, 30, 36], dmg: 12, kb: 2.2, hs: 38, bs: 22, drive: 1, noMeter: 1, heavy: 1 };
+      if (overlap(hitRect(a, m), hurtRect(d))) hits.push([a, d, m, 'drive']);
+    } else if (a.st === 'ultra_try' && a.t >= 8 && a.t < 16) {
+      const m = { hb: [4, 12, 32, 44], dmg: 26, kb: 2.6, bs: 18, chip: 5, noMeter: 1, heavy: 1 };
+      if (overlap(hitRect(a, m), hurtRect(d))) hits.push([a, d, m, 'ultra']);
+    }
   }
-  for (const [a, d, m] of hits) applyHit(S, a, d, m, false, 0);
+  for (const [a, d, m, kind] of hits) {
+    if (kind === 'ultra') {
+      a.hitDone = true; a.con = true;
+      if (NEUTRAL.includes(d.st) && !d.air && d.prev & 128) { d.st = 'block'; d.bc = !!(d.prev & 2); }
+      const blocking = (d.st === 'block' || d.st === 'bstun');
+      if (blocking || d.st === 'dizzy') {
+        applyHit(S, a, d, { ...m, dmg: d.st === 'dizzy' ? 26 : 12 }, false, 0);
+      } else {
+        beginUltraScene(S, a, d);
+      }
+      continue;
+    }
+    applyHit(S, a, d, m, false, 0);
+  }
 
   // снаряди
   for (const p of S.pr) {
@@ -528,7 +935,7 @@ function resolveHits(S) {
     if (p.dead) continue;
     const d = F[1 - p.o];
     if (canBeHit(d) && overlap(projRect(p), hurtRect(d))) {
-      const hit = p.prop ? (arenaProps(ARENAS[S.arena])[p.idx]?.hit ?? ARENA_HIT) : CHARS[F[p.o].ch].moves[p.mv].proj;
+      const hit = p.prop ? (arenaProps(ARENAS[S.arena])[p.idx]?.hit ?? ARENA_HIT) : (p.hit || CHARS[F[p.o].ch].moves[p.mv].proj);
       applyHit(S, F[p.o], d, hit, true, p.vx > 0 ? 1 : -1);
       if (p.prop) S.ev.push({ e: 'prop_hit', k: p.k, x: d.x, y: Math.max(16, p.y), dir: Math.sign(p.vx) || 1 });
       p.dead = true;
@@ -597,7 +1004,9 @@ function endRound(S, winner, timeout) {
 }
 
 function startRound(S) {
+  const prevMeters = S.F ? S.F.map((f) => Math.min(METER_MAX, f.meter || 0)) : [0, 0];
   S.F = S.sel.map((slot, i) => newFighter(ROSTER[slot.c].ch, i));
+  S.F.forEach((f, i) => { f.meter = prevMeters[i]; });
   S.pr = []; S.timer = ROUND_TIME; S.ph = 'intro'; S.pt = 0; S.win = -1; S.to = false;
   S.fin = { by: -1, t: 0, hit: false, done: false };
   S.props = arenaProps(ARENAS[S.arena]).map(() => true);
@@ -619,6 +1028,11 @@ function stepSelect(S, ins) {
       if (p & 80) { s.ok = true; S.ev.push({ e: 'ui_ok' }); }
     } else if (p & 32 && S.pt < 20) { s.ok = false; S.ev.push({ e: 'ui_move' }); }
   }
+  if (S.training && S.sel[0].ok) {
+    S.sel[1].ok = true;
+    resetTraining(S, S.training.fatality);
+    return;
+  }
   if (S.sel[0].ok && S.sel[1].ok) {
     if (++S.pt >= 50) { S.wins = [0, 0]; S.round = 1; startRound(S); }
   } else S.pt = 0;
@@ -638,6 +1052,10 @@ export function step(S, in0, in1) {
     case 'fight': {
       simFight(S, ins);
       const [a, b] = S.F;
+      if (S.training && !S.training.fatality) {
+        if (a.hp <= 0) a.hp = 1;
+        if (b.hp <= 0) b.hp = 1;
+      }
       if (a.hp <= 0 || b.hp <= 0) {
         if (a.hp <= 0 && b.hp <= 0) endRound(S, -1, false);
         else {
@@ -647,6 +1065,21 @@ export function step(S, in0, in1) {
             S.pr = S.pr.filter((p) => p.o === w); // снаряд переможеного вже не може влучити в переможця
             S.ev.push({ e: 'finish', w });
           } else endRound(S, w, false);
+        }
+      } else if (S.training) {
+        const calm = [a, b].every((f) => (NEUTRAL.includes(f.st) || f.st === 'block') && !f.air);
+        if (calm) {
+          if (++S.training.healDelay >= 65) {
+            if (S.training.autoHeal) {
+              a.hp = 100;
+              b.hp = S.training.fatality ? 1 : 100;
+              a.cHits = 0; a.cDmg = 0; b.cHits = 0; b.cDmg = 0;
+            }
+            if (S.training.regenMeter) { a.meter = METER_MAX; b.meter = METER_MAX; }
+            S.training.healDelay = 65;
+          }
+        } else {
+          S.training.healDelay = 0;
         }
       } else if (--S.timer <= 0) {
         endRound(S, a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1, true);
@@ -665,7 +1098,7 @@ export function step(S, in0, in1) {
       simFight(S, [w === 0 ? ins[0] : 0, w === 1 ? ins[1] : 0]);
       if (S.ph !== 'finish') break; // почалося добивання
       if (S.fin.hit) { endRound(S, w, false); break; }
-      if (l.st === 'dizzy' && ++S.pt > FINISH_TIME) { collapse(l); S.fin.hit = true; endRound(S, w, false); }
+      if (!S.training && l.st === 'dizzy' && ++S.pt > FINISH_TIME) { collapse(l); S.fin.hit = true; endRound(S, w, false); }
       break;
     }
     case 'finisher': {
@@ -695,6 +1128,11 @@ export function step(S, in0, in1) {
       S.pt++;
       if (S.win >= 0 && S.F[S.win].st === 'win') S.F[S.win].t++;
       const p = (ins[0] & ~S.prev[0]) | (ins[1] & ~S.prev[1]);
+      if (S.training && S.pt > 60 && (p & BTN.P)) {
+        resetTraining(S, S.training.fatality);
+        S.ev.push({ e: 'ui_ok' });
+        break;
+      }
       if (S.pt > 100 && p & 16) {
         S.arena = ARENAS.length > 1 ? (S.arena + 1) % ARENAS.length : 0;
         S.ph = 'select'; S.pt = 0; S.F = null; S.pr = []; S.sel[0].ok = false; S.sel[1].ok = false;

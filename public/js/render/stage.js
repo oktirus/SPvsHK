@@ -217,11 +217,12 @@ export function drawPropBreak(ctx, b, cam, groundY, art) {
   const row = b.t < 11 ? 0 : 1;
   const isBurst = b.k === 'tank' || b.k === 'hydrant';
   const scale = row === 0
-    ? 0.94 + (b.t / 11) * (isBurst ? 0.30 : 0.20)
-    : (isBurst ? 1.22 : 1.06) + ((b.t - 11) / Math.max(1, b.dur - 11)) * (isBurst ? 0.38 : 0.24);
+    ? 0.94 + (b.t / 11) * (isBurst ? 0.28 : 0.18)
+    : (isBurst ? 1.16 : 1.04) + ((b.t - 11) / Math.max(1, b.dur - 11)) * (isBurst ? 0.22 : 0.18);
   const alpha = b.t > b.dur - 11 ? Math.max(0, (b.dur - b.t) / 11) : 1;
   const x = b.x - cam + (b.dir || 1) * b.t * 0.30;
-  const y = groundY - b.y - (isBurst && row === 1 ? 6 : 0) + (row === 1 && !isBurst ? Math.min(8, (b.t - 11) * 0.42) : 0);
+  const drop = row === 1 ? Math.min(Math.max(4, b.y - 6), (b.t - 11) * 1.35) : 0;
+  const y = groundY - b.y + drop;
   const sz = BREAK_SIZE_U * scale;
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -234,51 +235,154 @@ export function drawPropBreak(ctx, b, cam, groundY, art) {
   ctx.restore();
 }
 
-function drawParkDynamics(ctx, camX, time) {
+export function drawHydrantSpill(ctx, sp, cam, gy) {
+  const sx = sp.x - cam;
+  const py = sp.y ?? gy;
+  const grow = Math.min(1, sp.t / 14);
+  const fade = sp.t > sp.dur - 36 ? Math.max(0, (sp.dur - sp.t) / 36) : 1;
+  const rx = (sp.pipe ? (9 + grow * 11) : (13 + grow * 19)) * (0.88 + 0.12 * fade);
+  const ry = (sp.pipe ? (2.0 + grow * 1.6) : (2.6 + grow * 2.4)) * (0.88 + 0.12 * fade);
+
+  ctx.save();
+  // Калюжа на асфальті або біля зірваної труби
+  ctx.globalAlpha = 0.72 * fade;
+  ctx.fillStyle = '#184266';
+  ctx.beginPath();
+  ctx.ellipse(sx, py + 0.6, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.58 * fade;
+  ctx.fillStyle = '#4dc7ff';
+  ctx.beginPath();
+  ctx.ellipse(sx - 1.2, py + 0.4, rx * 0.74, ry * 0.66, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const ripple = ((sp.t * 0.28) % 10) * 0.9;
+  ctx.globalAlpha = 0.46 * fade * (1 - ripple / 10);
+  ctx.strokeStyle = '#d6f7ff';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(sx, py + 0.5, rx * 0.55 + ripple, ry * 0.55 + ripple * 0.18, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (sp.pipe) {
+    // Високий гейзер б'є саме зі зламаної труби біля балюстради (FLOOR_Y - 1), де стояв гідрант!
+    const jetFade = Math.max(0, 1 - sp.t / (sp.dur * 0.92));
+    if (jetFade > 0.04) {
+      const jetH = (18 + 26 * jetFade) * (0.84 + 0.16 * Math.sin(sp.t * 0.48));
+      // Зірваний фланець труби на землі
+      ctx.globalAlpha = 0.94 * fade;
+      ctx.fillStyle = '#8f251e';
+      ctx.fillRect(sx - 3.0, py - 2.6, 6.0, 2.8);
+      ctx.fillStyle = '#e0604c';
+      ctx.fillRect(sx - 2.2, py - 3.2, 4.4, 1.1);
+
+      // Природний пінистий стовп води з конусним розширенням і дугами бризок
+      const topY = py - jetH;
+      const gJet = ctx.createLinearGradient(sx, py - 2, sx, topY);
+      gJet.addColorStop(0, 'rgba(220, 250, 255, 0.92)');
+      gJet.addColorStop(0.55, 'rgba(128, 226, 255, 0.78)');
+      gJet.addColorStop(1, 'rgba(255, 255, 255, 0.15)');
+      ctx.fillStyle = gJet;
+      ctx.beginPath();
+      ctx.moveTo(sx - 1.6, py - 2);
+      ctx.lineTo(sx - 3.2, topY + 3);
+      ctx.lineTo(sx + 3.2, topY + 3);
+      ctx.lineTo(sx + 1.6, py - 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath();
+      ctx.moveTo(sx - 0.8, py - 2);
+      ctx.lineTo(sx - 1.4, topY + 5);
+      ctx.lineTo(sx + 1.4, topY + 5);
+      ctx.lineTo(sx + 0.8, py - 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Корона бризок і дуг води, що розлітаються з вершини труби
+      for (let k = 0; k < 14; k++) {
+        const p = ((sp.t * 0.08 + k * (1 / 14)) % 1);
+        const side = k % 2 ? 1 : -1;
+        const dx = side * (2.5 + (k % 5) * 2.4) * p;
+        const dy = jetH * 0.84 + Math.sin(p * Math.PI) * 9 - p * p * 16;
+        ctx.fillStyle = k % 3 === 0 ? 'rgba(255, 255, 255, 0.9)' : 'rgba(120, 225, 255, 0.82)';
+        ctx.beginPath();
+        ctx.arc(sx + dx, py - dy, k % 2 ? 0.95 : 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawParkDynamics(ctx, camX, time, parkPulse = 0) {
   const bgOff = camX * 0.35;
-  // 1. Тепле мерехтливе світіння 4 паркових ліхтарів + золотисті світлячки/пилок
+  const surge = Math.max(0, Math.min(1, parkPulse / 48));
+
+  // 1. Тепле мерехтливе світіння 4 паркових ліхтарів (посилюється під час ударної хвилі)
   const lamps = [[96.25, 70.0], [135.75, 84.0], [267.5, 83.75], [307.5, 69.25]];
   for (let i = 0; i < lamps.length; i++) {
     const lx = lamps[i][0] - bgOff;
     const ly = lamps[i][1];
-    const pulse = 0.85 + 0.15 * Math.sin(time * 0.055 + i * 1.7);
+    const pulse = (0.85 + 0.15 * Math.sin(time * 0.055 + i * 1.7)) * (1 + surge * 0.45 * (0.7 + 0.3 * Math.sin(time * 0.8 + i)));
     const r = (i === 0 || i === 3 ? 13 : 9.5) * pulse;
     const halo = ctx.createRadialGradient(lx, ly, 0.5, lx, ly, r);
-    halo.addColorStop(0, 'rgba(255, 240, 175, 0.42)');
-    halo.addColorStop(0.45, 'rgba(255, 185, 92, 0.18)');
+    halo.addColorStop(0, `rgba(255, 240, 175, ${(0.42 + surge * 0.32).toFixed(2)})`);
+    halo.addColorStop(0.45, `rgba(255, 185, 92, ${(0.18 + surge * 0.22).toFixed(2)})`);
     halo.addColorStop(1, 'rgba(255, 150, 60, 0)');
     ctx.fillStyle = halo;
     ctx.beginPath(); ctx.arc(lx, ly, r, 0, Math.PI * 2); ctx.fill();
   }
 
-  // 2. Живий фонтан у центрі парку: верхній струмінь, каскади, бризки й брижі води
+  // 2. Живий фонтан у центрі парку: високий гейзер + пінні каскади + подвійні брижі від parkPulse
   const fx = 201.6 - bgOff;
-  const fGlow = ctx.createRadialGradient(fx, 102, 2, fx, 102, 26);
-  fGlow.addColorStop(0, 'rgba(175, 245, 255, 0.24)');
+  const fGlow = ctx.createRadialGradient(fx, 98, 2, fx, 98, 28 + surge * 20);
+  fGlow.addColorStop(0, `rgba(185, 248, 255, ${(0.24 + surge * 0.42).toFixed(2)})`);
   fGlow.addColorStop(1, 'rgba(110, 210, 255, 0)');
   ctx.fillStyle = fGlow;
-  ctx.fillRect(fx - 26, 72, 52, 44);
+  ctx.fillRect(fx - 46, 48, 92, 72);
 
-  for (let k = 0; k < 10; k++) {
-    const phase = ((time * 0.045 + k * 0.1) % 1);
-    const spread = (k % 2 ? 1 : -1) * (1.1 + (k % 3) * 0.85);
-    const jx = fx + spread * phase * 2.8;
-    const jy = 78 - Math.sin(phase * Math.PI) * 9.5 + phase * 6;
-    ctx.fillStyle = phase < 0.6 ? 'rgba(242, 252, 255, 0.82)' : 'rgba(155, 232, 255, 0.65)';
-    ctx.fillRect(jx - 0.5, jy - 0.5, 1.1, 1.3);
+  if (surge > 0.05) {
+    // Плавний пінистий сплеск і дуга водяного пилу фонтану (без різкого прямокутника)
+    const plumeH = 9 + surge * 17;
+    const spGrad = ctx.createRadialGradient(fx, 76 - plumeH * 0.5, 0.8, fx, 76 - plumeH * 0.45, 7 + surge * 11);
+    spGrad.addColorStop(0, `rgba(245, 254, 255, ${(0.72 * surge).toFixed(2)})`);
+    spGrad.addColorStop(0.5, `rgba(155, 234, 255, ${(0.42 * surge).toFixed(2)})`);
+    spGrad.addColorStop(1, 'rgba(110, 210, 255, 0)');
+    ctx.fillStyle = spGrad;
+    ctx.beginPath();
+    ctx.ellipse(fx, 76 - plumeH * 0.48, 3.8 + surge * 6.5, plumeH * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const jetCount = surge > 0.12 ? 22 : 10;
+  for (let k = 0; k < jetCount; k++) {
+    const phase = ((time * (0.045 + surge * 0.035) + k * (1 / jetCount)) % 1);
+    const spread = (k % 2 ? 1 : -1) * (1.2 + (k % 4) * (0.95 + surge * 1.15));
+    const jx = fx + spread * phase * 3.1;
+    const jy = 78 - Math.sin(phase * Math.PI) * (9.5 + surge * 19.0) + phase * 6;
+    ctx.fillStyle = phase < 0.6 ? 'rgba(246, 254, 255, 0.90)' : 'rgba(155, 232, 255, 0.72)';
+    ctx.beginPath();
+    ctx.arc(jx, jy, 0.55 + surge * 0.45, 0, Math.PI * 2);
+    ctx.fill();
   }
   for (let s = 0; s < 8; s++) {
     const streamX = fx - 9.5 + s * 2.7 + Math.sin(time * 0.12 + s) * 0.35;
-    const dropY = 89 + ((time * 0.58 + s * 4.5) % 24);
-    ctx.fillStyle = 'rgba(218, 248, 255, 0.68)';
-    ctx.fillRect(streamX, dropY, 0.9, 2.8);
+    const dropY = 89 + ((time * (0.58 + surge * 0.35) + s * 4.5) % 24);
+    ctx.fillStyle = 'rgba(222, 250, 255, 0.74)';
+    ctx.fillRect(streamX, dropY, 1.0 + surge * 0.4, 2.8 + surge * 1.2);
   }
-  const rippleR = 12 + ((time * 0.12) % 14);
-  ctx.strokeStyle = `rgba(210, 245, 255, ${(0.35 * (1 - (rippleR - 12) / 14)).toFixed(2)})`;
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  ctx.ellipse(fx, 112.5, rippleR, 2.1, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  const maxRip = 16 + surge * 12;
+  for (let rIdx = 0; rIdx < (surge > 0.1 ? 2 : 1); rIdx++) {
+    const rippleR = 12 + ((time * (0.12 + surge * 0.12) + rIdx * (maxRip * 0.5)) % maxRip);
+    ctx.strokeStyle = `rgba(218, 248, 255, ${((0.36 + surge * 0.44) * (1 - (rippleR - 12) / maxRip)).toFixed(2)})`;
+    ctx.lineWidth = 0.75 + surge * 0.6;
+    ctx.beginPath();
+    ctx.ellipse(fx, 112.5, rippleR, 2.2 + surge * 0.8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // 3. Птахи у призахідному небі
   ctx.strokeStyle = 'rgba(54, 28, 56, 0.65)';
@@ -321,7 +425,7 @@ function drawParkForegroundLeaves(ctx, camX, time) {
   }
 }
 
-export function drawStage(ctx, st, camX, time, art = null) {
+export function drawStage(ctx, st, camX, time, art = null, parkPulse = 0) {
   if (st.index === 0 && art?.bg && art?.floor) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -346,7 +450,7 @@ export function drawStage(ctx, st, camX, time, art = null) {
     ctx.imageSmoothingEnabled = true;
     // 4K Міський парк: небо + силует міста + фонтан + ліхтарі з паралаксом 0.35x
     ctx.drawImage(art.parkBg, -camX * 0.35, 0, 404, VIEW_H);
-    drawParkDynamics(ctx, camX, time);
+    drawParkDynamics(ctx, camX, time, parkPulse);
     // Передній план: кам'яна балюстрада й парковий променад 1:1 (STAGE_W = 560u)
     ctx.drawImage(art.parkFloor, -camX, FLOOR_Y - 36, STAGE_W, 64);
     drawParkForegroundLeaves(ctx, camX, time);

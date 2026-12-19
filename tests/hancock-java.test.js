@@ -40,7 +40,7 @@ test('Хенкок 3 зберігає збіг бою, комбо та трьо�
   }
 });
 
-const read=suffix=>readFileSync(new URL('../public/sprites/hancock-java'+suffix,import.meta.url));
+const read=suffix=>readFileSync(new URL('../docs/legacy-sprites/hancock-java'+suffix,import.meta.url));
 const {RP10,RP16}=JSON.parse(read('.json'));
 
 test('Java ME: обидва PNG та таблиці областей точно відповідають збірці a11',()=>{

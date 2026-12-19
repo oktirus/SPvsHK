@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Дахи над портом — файтинг 1 на 1</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23171238'/%3E%3Crect x='3' y='8' width='10' height='5' fill='%23ffc866'/%3E%3Crect x='5' y='6' width='6' height='2' fill='%23ffe08a'/%3E%3Cpath d='M9 1 6 7h3l-2 6 5-8H9l2-4z' fill='%238ff4ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -19,11 +19,12 @@
     <div class="buttons">
       <button class="primary" data-act="cpu"><span>Проти комп'ютера</span></button>
       <button data-act="local"><span>Удвох на одній клавіатурі</span></button>
+      <button data-act="training"><span>Тренування</span></button>
       <button data-act="host"><span>Онлайн: створити кімнату</span></button>
       <button data-act="join"><span>Онлайн: приєднатися за кодом</span></button>
       <button data-act="moves"><span>Прийоми та керування</span></button>
     </div>
-    <p class="small">Звук: <button id="mute" class="link">увімкнено</button></p>
+    <p class="small">Звук: <button id="mute" class="link">увімкнено</button> · Сенсорний геймпад: <button id="touchToggle" class="link">авто</button></p>
   </div>
 
   <div id="lobby" class="overlay sf6-card hidden">
@@ -55,7 +56,46 @@
     <div class="buttons row"><button data-act="back"><span>У меню</span></button></div>
   </div>
 
+  <div id="practiceBar" class="hidden" aria-label="Панель тренування">
+    <button type="button" data-prac="dummy">Манекен: Стоїть</button>
+    <button type="button" data-prac="opp">Манекен: Хенкок</button>
+    <button type="button" data-prac="meter" class="on">ЗАРЯД: Авто 5/5</button>
+    <button type="button" data-prac="boxes" class="on">Хітбокси: УВІМК</button>
+    <button type="button" data-prac="hist" class="on">Ввід: УВІМК</button>
+    <button type="button" data-prac="fatality">Фаталіті: ВИМК</button>
+    <button type="button" data-prac="reset">Скинути</button>
+  </div>
+
   <div id="hint" class="hidden">Esc — меню</div>
+
+  <div id="xboxTouchPad" class="hidden" aria-label="Сенсорний геймпад Xbox">
+    <button type="button" class="xb-menu" data-xb-menu aria-label="Меню">≡</button>
+    <div class="xb-left">
+      <div class="xb-left-top">
+        <button type="button" class="xb-sh xb-lt" data-xb="LT" aria-label="LT Блок">LT<small>Блок</small></button>
+      </div>
+      <div class="xb-stick" data-stick role="application" aria-label="Стік руху 8 напрямків">
+        <span class="xb-dir xb-u">▲</span>
+        <span class="xb-dir xb-d">▼</span>
+        <span class="xb-dir xb-l">◄</span>
+        <span class="xb-dir xb-r">►</span>
+        <div class="xb-nub"></div>
+      </div>
+    </div>
+    <div class="xb-right">
+      <div class="xb-shoulders">
+        <button type="button" class="xb-sh xb-lb" data-xb="LB" aria-label="LB Захват">LB<small>Захват</small></button>
+        <button type="button" class="xb-sh xb-rt" data-xb="RT" aria-label="RT Блок">RT<small>Блок</small></button>
+        <button type="button" class="xb-sh xb-rb" data-xb="RB" aria-label="RB Об'єкт">RB<small>Об'єкт</small></button>
+      </div>
+      <div class="xb-diamond">
+        <button type="button" class="xb-btn xb-y" data-xb="Y" aria-label="Y Сильний удар">Y</button>
+        <button type="button" class="xb-btn xb-x" data-xb="X" aria-label="X Удар рукою">X</button>
+        <button type="button" class="xb-btn xb-b" data-xb="B" aria-label="B Сильний удар">B</button>
+        <button type="button" class="xb-btn xb-a" data-xb="A" aria-label="A Удар ногою">A</button>
+      </div>
+    </div>
+  </div>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>

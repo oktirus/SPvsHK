@@ -190,8 +190,8 @@ test('серверний рахунок спільний для кімнат і 
       for (let f = 0; game.ph !== 'matchEnd'; f++) {
         assert.ok(f < 2200, 'сценарій має завершити матч');
         const bits = [0, 0];
-        if (f === 1 && ROSTER.length > 2) bits[1] = BTN.R; // другий варіант Хенкока за наявності
-        if (f === 3) bits.fill(BTN.P);
+        if ((f === 1 || f === 3) && ROSTER.length > 3) bits[1] = BTN.R; // Мері Ембрі (сторона Лос-Анджелеса, ch % 2 === 1)
+        if (f === 5) bits.fill(BTN.P);
         if (game.ph === 'fight') {
           const [fighter, rival] = [game.F[winner], game.F[1 - winner]];
           bits[winner] = Math.abs(fighter.x - rival.x) > 22

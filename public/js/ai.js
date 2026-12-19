@@ -34,7 +34,10 @@ export function makeAI(idx, seed = 12345, skill = 1) {
       if (--selWait > 0) return 0;
       if (selWait === 0) {
         const pick = rnd();
-        return pick < 1/3 ? BTN.R : pick < 2/3 ? BTN.L : 0;
+        if (pick < 0.25) return BTN.R;
+        if (pick < 0.5) return BTN.L;
+        if (pick < 0.75) { push(1, [['F', 1], ['', 2], ['F', 1]]); return q.shift(); }
+        return 0;
       }
       if (selWait < -6) return BTN.P;
       return 0;
@@ -60,8 +63,10 @@ export function makeAI(idx, seed = 12345, skill = 1) {
     if (threat && r < 0.55 * skill) {
       const low = op.st === 'atk' && CHARS[op.ch].moves[op.mv].lvl === 'l';
       const boltIn = S.pr.some((p) => p.o !== idx && p.k === 'quake');
-      const beamIn = op.st === 'atk' && op.mv === 'z_spear';
-      if (boltIn && rnd() < 0.5) push(face, [['U', 2], ['', 30]]);
+      const beamIn = op.st === 'atk' && (op.mv === 'z_spear' || op.mv === 'm_bolt');
+      if (C.id === 'mary' && op.st === 'atk' && dist < 68 && rnd() < 0.42) {
+        special(face, C.specials[3]);
+      } else if (boltIn && rnd() < 0.5) push(face, [['U', 2], ['', 30]]);
       else if (beamIn && rnd() < 0.45) push(face, [['D', 16]]);
       else push(face, [[low ? 'DG' : 'G', 14]]);
       return q.shift();
@@ -71,27 +76,45 @@ export function makeAI(idx, seed = 12345, skill = 1) {
     if (op.st === 'down' || op.st === 'getup') { push(face, dist > 60 ? [['F', 10]] : [['B', 6]]); return q.shift(); }
 
     if (dist > 130) {
-      if (r < 0.4) special(face, C.specials[0]);
+      const longSp = C.id === 'mary' ? C.specials[2] : C.specials[0];
+      if (r < 0.4) special(face, longSp);
       else if (r < 0.55) push(face, [['F', 2], ['', 2], ['F', 2], ['', 14]]);
-      else if (r < 0.7) push(face, [['UF', 2], ['', 26], ['K', 2], ['', 12]]);
+      else if (r < 0.7) push(face, C.id === 'supergirl' ? [['UF', 2], ['', 14], ['D', 2], ['DF', 2], ['FP', 2], ['', 12]] : [['UF', 2], ['', 26], ['K', 2], ['', 12]]);
       else push(face, [['F', 16]]);
     } else if (dist > 42) {
-      if (r < 0.18) special(face, C.specials[1]);
-      else if (r < 0.3) special(face, C.specials[0]);
-      else if (r < 0.42 && C.id === 'hancock') special(face, C.specials[2]);
-      else if (dist < 59 && C.id === 'superman' && r < .41) special(face, C.specials[3]);
-      else if (r < 0.52) push(face, [['UF', 2], ['', 24], ['K', 2], ['', 12]]);
-      else if (r < 0.6) push(face, [['G', 10]]);
-      else push(face, [['F', 10]]);
+      if (C.id === 'supergirl') {
+        if (r < 0.24) special(face, C.specials[0]);
+        else if (r < 0.38 && dist < 96) special(face, C.specials[3]);
+        else if (r < 0.52) push(face, [['UF', 2], ['', 12], ['D', 2], ['DF', 2], ['FP', 2], ['', 12]]);
+        else if (r < 0.62) push(face, [['G', 10]]);
+        else push(face, [['F', 10]]);
+      } else if (C.id === 'mary') {
+        if (r < 0.20 && dist < 76) special(face, C.specials[1]);
+        else if (r < 0.34 && dist < 86) special(face, C.specials[0]);
+        else if (r < 0.46) special(face, C.specials[2]);
+        else if (r < 0.56) push(face, [['UF', 2], ['', 20], ['DH', 2], ['', 12]]);
+        else if (r < 0.64) push(face, [['G', 10]]);
+        else push(face, [['F', 10]]);
+      } else {
+        if (r < 0.18) special(face, C.specials[1]);
+        else if (r < 0.3) special(face, C.specials[0]);
+        else if (r < 0.42 && C.id === 'hancock') special(face, C.specials[2]);
+        else if (dist < 59 && C.id === 'superman' && r < .41) special(face, C.specials[3]);
+        else if (r < 0.52) push(face, [['UF', 2], ['', 24], ['K', 2], ['', 12]]);
+        else if (r < 0.6) push(face, [['G', 10]]);
+        else push(face, [['F', 10]]);
+      }
     } else {
-      const zo = C.id === 'superman';
+      const zo = C.id === 'superman' || C.id === 'supergirl';
       if (r < 0.22) push(face, zo ? [['P', 2], ['', 6], ['P', 2], ['', 7], ['K', 2], ['', 9], ['H', 2], ['', 16]] : [['P', 2], ['', 7], ['P', 2], ['', 8], ['H', 2], ['', 18]]);
       else if (r < 0.4) push(face, zo ? [['K', 2], ['', 8], ['K', 2], ['', 9], ['H', 2], ['', 16]] : [['K', 2], ['', 9], ['K', 2], ['', 8], ['H', 2], ['', 18]]);
       else if (r < 0.5) push(face, [['DK', 2], ['D', 16]]);
       else if (r < 0.6) push(face, [['FH', 2], ['F', 12]]);
       else if (r < 0.68) push(face, [['DH', 2], ['', 24]]);
-      else if (r < 0.76) special(face, C.specials[zo ? 2 : 3]);
-      else if (!zo && r < .83) special(face,C.specials[4]);
+      else if (r < 0.76) {
+        const closeSp = C.id === 'supergirl' ? C.specials[4] : C.id === 'mary' ? C.specials[0] : C.specials[zo ? 2 : 3];
+        special(face, closeSp);
+      } else if (!zo && r < .83) special(face, C.specials[C.id === 'mary' ? 3 : 4]);
       else if (r < 0.88) push(face, [['G', 12]]);
       else push(face, [['B', 12]]);
     }

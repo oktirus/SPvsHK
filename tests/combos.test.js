@@ -7,7 +7,7 @@ import { fightSession, runSeq } from './helpers.js';
 for (let c = 0; c < CHARS.length; c++) {
   for (const combo of COMBOS[c]) {
     test(`${CHARS[c].name}: «${combo.name}» (${combo.notation}) — щонайменше ${combo.hits} удари`, () => {
-      const S = fightSession(c, 1 - c);
+      const S = fightSession(c, c % 2 ? 0 : 1);
       S.F[0].x = combo.jump ? 232 : 260; S.F[1].x = 260 + CHARS[0].w + CHARS[1].w + 2;
       const r = runSeq(S, combo.seq);
       if (process.env.COMBO_REPORT) console.log(`${CHARS[c].name} | ${combo.name} | ${combo.notation} | ${r.maxHits} ударів | ${r.maxDmg}% шкоди`);
@@ -26,7 +26,7 @@ test('frame data: ланцюжки посилаються на існуючі п
         // наступний удар ланцюжка має встигати до кінця hitstun попереднього
         if (m.hs) assert.ok(C.moves[nx].su < m.hs, `${id} → ${nx}: startup ${C.moves[nx].su} не вкладається в hitstun ${m.hs}`);
       }
-      assert.ok(m.hb || m.proj, `${id}: немає ні хітбокса, ні снаряда`);
+      assert.ok(m.hb || m.proj || m.hoverDash || m.parry, `${id}: немає ні хітбокса, ні снаряда`);
     }
     for (const sp of C.specials) assert.ok(C.moves[sp.mv], `невідомий спецприйом ${sp.mv}`);
     for (const k of ['P', 'K', 'H']) { assert.ok(C.moves[C.stand[k]]); assert.ok(C.moves[C.crouch[k]]); assert.ok(C.moves[C.airN[k]]); }

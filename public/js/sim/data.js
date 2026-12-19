@@ -55,6 +55,47 @@ const hancockMoves = {
   h_burst: { n: 'Ударна хвиля', a: 'burst', sp: 1, su: 8, ac: 8, rc: 24, dmg: 10, hb: [-25, 0, 50, 68], launch: [0.5, 7.4], bs: 10, kb: 2.2, chip: 1, heavy: 1 },
 };
 
+const supergirlMoves = {
+  sg_p:     { n: 'Швидка долоня', a: 'jab', su: 3, ac: 3, rc: 7, dmg: 4, hb: [6, 40, 21, 7], hs: 14, bs: 8, kb: 1.1, chain: { P: 'sg_p2', K: 'sg_k2' }, sc: 1 },
+  sg_p2:    { n: 'Обертовий кулак', a: 'cross', su: 5, ac: 3, rc: 9, dmg: 5, hb: [6, 39, 24, 8], hs: 15, bs: 9, kb: 1.3, vel: [[0, 5, 1.8]], chain: { K: 'sg_k2', H: 'sg_h2' }, sc: 1 },
+  sg_k:     { n: 'Хай-кік', a: 'kickF', su: 6, ac: 4, rc: 11, dmg: 7, hb: [6, 22, 26, 12], hs: 16, bs: 11, kb: 1.5, chain: { K: 'sg_k2', H: 'sg_h2' }, sc: 1 },
+  sg_k2:    { n: 'Розгінне коліно', a: 'knee', su: 7, ac: 4, rc: 13, dmg: 8, hb: [5, 20, 23, 18], hs: 18, bs: 12, kb: 1.2, vel: [[0, 7, 2.2]], chain: { H: 'sg_h2' }, sc: 1 },
+  sg_h:     { n: 'Зворотний мах', a: 'hook', su: 10, ac: 4, rc: 17, dmg: 10, hb: [6, 28, 27, 18], hs: 20, bs: 14, kb: 2.2, sc: 1, heavy: 1 },
+  sg_h2:    { n: 'Сальто-удар', a: 'upper', su: 8, ac: 4, rc: 19, dmg: 9, hb: [5, 20, 24, 34], launch: [1.3, 6.8], bs: 13, kb: 1.8, vel: [[0, 8, 1.6]], sc: 1, heavy: 1 },
+  sg_cp:    { n: 'Низька долоня', a: 'cjab', crouch: 1, su: 4, ac: 3, rc: 8, dmg: 3, hb: [6, 20, 21, 8], hs: 13, bs: 8, kb: 1.0, sc: 1 },
+  sg_ck:    { n: 'Підсічка', a: 'sweep', crouch: 1, su: 8, ac: 4, rc: 19, dmg: 7, hb: [6, 0, 29, 10], lvl: 'l', launch: [1.0, 3.4], bs: 12, kb: 1.5 },
+  sg_ch:    { n: 'Небесна долоня', a: 'upper', su: 6, ac: 5, rc: 22, dmg: 11, hb: [2, 20, 21, 44], launch: [0.4, 8.2], bs: 13, kb: 2.0, heavy: 1 },
+  sg_jp:    { n: 'Сальто-кулак', a: 'airP', air: 1, su: 4, ac: 14, rc: 0, dmg: 6, hb: [4, 6, 22, 16], lvl: 'o', hs: 16, bs: 10, kb: 1.3, chain: { K: 'sg_jk' }, sc: 1 },
+  sg_jk:    { n: 'Летючий кік', a: 'airK', air: 1, su: 6, ac: 16, rc: 0, dmg: 8, hb: [2, 0, 27, 14], lvl: 'o', hs: 18, bs: 11, kb: 1.5 },
+  sg_throw: { n: 'Криптоніанський кидок', a: 'throw', su: 5, ac: 2, rc: 20, dmg: 12, hb: [4, 6, 24, 42], lvl: 'u', grab: 1, launch: [2.5, 5.4], heavy: 1 },
+  sg_wind:  { n: 'Ураганний подих', a: 'wind', sp: 1, su: 13, ac: 2, rc: 20, proj: { k: 'wind', f: 13, y: 28, vx: 4.5, dmg: 6, hs: 20, bs: 12, kb: 4.4, chip: 2, windPush: 16 } },
+  sg_beam:  { n: 'Косий тепловий зріз', a: 'airbeam', sp: 1, air: 1, su: 8, ac: 8, rc: 10, dmg: 10, hb: [4, -48, 86, 56], lvl: 'o', hs: 18, bs: 12, kb: 2.0, chip: 2, hang: 14, ranged: 1 },
+  sg_hover: { n: 'Криптоніанське паріння', a: 'hover', sp: 1, air: 1, su: 2, ac: 16, rc: 4, vel: [[2, 18, 2.7]], hang: 18, hoverDash: 1, sc: 1, chain: { P: 'sg_jp', K: 'sg_jk', H: 'sg_jk' } },
+  sg_cross: { n: 'Космічний крос-ап', a: 'crossup', sp: 1, su: 14, ac: 6, rc: 16, dmg: 10, hb: [2, 12, 24, 34], hs: 19, bs: 11, kb: 1.5, chip: 1, crossup: { f: 9, behind: 24, h: 14 }, inv: [5, 11], heavy: 1 },
+  sg_flare: { n: 'Сонячний спалах', a: 'flare', sp: 1, su: 7, ac: 8, rc: 22, dmg: 11, hb: [-24, 4, 48, 56], launch: [0.8, 7.2], bs: 12, kb: 2.5, chip: 2, heavy: 1 },
+};
+
+const maryMoves = {
+  m_p:         { n: 'Різкий джеб', a: 'jab', su: 5, ac: 3, rc: 8, dmg: 5, hb: [7, 41, 22, 8], hs: 15, bs: 9, kb: 1.2, chain: { P: 'm_p2', H: 'm_h' }, sc: 1 },
+  m_p2:        { n: 'Боковий мах', a: 'cross', su: 6, ac: 3, rc: 11, dmg: 6, hb: [6, 38, 25, 9], hs: 16, bs: 11, kb: 1.4, vel: [[0, 6, 1.4]], chain: { K: 'm_k2', H: 'm_h2' }, sc: 1 },
+  m_k:         { n: 'Прямий стопою', a: 'kickF', su: 7, ac: 4, rc: 13, dmg: 8, hb: [7, 21, 27, 12], hs: 17, bs: 12, kb: 1.6, chain: { K: 'm_k2', H: 'm_h2' }, sc: 1 },
+  m_k2:        { n: 'Круговий з розвороту', a: 'kickR', su: 9, ac: 4, rc: 15, dmg: 9, hb: [6, 26, 28, 16], hs: 18, bs: 12, kb: 1.8, vel: [[0, 9, 1.3]], chain: { H: 'm_h2' }, sc: 1 },
+  m_h:         { n: 'Гнівний хук', a: 'hook', su: 12, ac: 4, rc: 19, dmg: 13, hb: [6, 28, 27, 18], hs: 21, bs: 14, kb: 2.5, sc: 1, heavy: 1 },
+  m_h2:        { n: 'Пробивний випад', a: 'body', su: 10, ac: 4, rc: 20, dmg: 11, hb: [6, 22, 26, 26], launch: [1.5, 6.2], bs: 13, kb: 2.1, vel: [[0, 10, 1.4]], sc: 1, heavy: 1 },
+  m_cp:        { n: 'Нижній поштовх', a: 'cjab', crouch: 1, su: 5, ac: 3, rc: 9, dmg: 4, hb: [7, 21, 22, 9], hs: 14, bs: 8, kb: 1.0, sc: 1 },
+  m_ck:        { n: 'Низька підсічка', a: 'sweep', crouch: 1, su: 9, ac: 4, rc: 21, dmg: 8, hb: [7, 0, 30, 11], lvl: 'l', launch: [1.0, 3.4], bs: 12, kb: 1.6 },
+  m_ch:        { n: 'Аперкот', a: 'upper', su: 7, ac: 5, rc: 24, dmg: 12, hb: [2, 22, 21, 46], launch: [0.3, 8.4], bs: 14, kb: 2.2, sc: 1, heavy: 1 },
+  m_jp:        { n: 'Удар згори', a: 'airP', air: 1, su: 6, ac: 14, rc: 0, dmg: 7, hb: [4, 6, 22, 16], lvl: 'o', hs: 17, bs: 10, kb: 1.5 },
+  m_jk:        { n: 'Повітряний кік', a: 'airK', air: 1, su: 7, ac: 16, rc: 0, dmg: 8, hb: [2, 0, 27, 14], lvl: 'o', hs: 18, bs: 11, kb: 1.6 },
+  m_throw:     { n: 'Відштовхування', a: 'throw', su: 6, ac: 2, rc: 23, dmg: 14, hb: [4, 6, 24, 44], lvl: 'u', grab: 1, launch: [3.2, 4.8], heavy: 1 },
+  m_wall:      { n: 'Удар крізь стіну', a: 'wall', sp: 1, su: 11, ac: 5, rc: 22, dmg: 12, hb: [6, 16, 27, 36], wallBounce: [2.5, 5.4], bs: 13, kb: 2.6, chip: 2, vel: [[6, 14, 2.8]], heavy: 1 },
+  m_bolt:      { n: 'Грозова дуга', a: 'stormbolt', sp: 1, su: 15, ac: 6, rc: 21, dmg: 10, hb: [22, 0, 42, 82], lvl: 'o', launch: [0.6, 6.4], bs: 12, kb: 1.8, chip: 2, ranged: 1, heavy: 1 },
+  m_pull:      { n: 'Вихор тиску', a: 'pull', sp: 1, su: 12, ac: 2, rc: 20, proj: { k: 'pull', f: 12, y: 28, vx: 4.7, dmg: 7, hs: 22, bs: 10, kb: 1.4, chip: 1, pull: 1 } },
+  m_parry:     { n: 'Гнів безсмертної', a: 'parry', sp: 1, su: 3, ac: 20, rc: 15, parry: [3, 23] },
+  m_parry_atk: { n: 'Контрудар', a: 'hook', sp: 1, su: 4, ac: 5, rc: 16, dmg: 13, hb: [6, 18, 32, 36], launch: [2.4, 5.8], bs: 12, kb: 2.4, inv: [0, 12], vel: [[0, 6, 2.4]], heavy: 1 },
+  m_gale:      { n: 'Небесний розгін', a: 'dive', sp: 1, air: 1, su: 5, ac: 90, rc: 15, dmg: 10, hb: [2, -6, 25, 22], lvl: 'o', launch: [1.5, 4.4], bs: 10, kb: 1.8, chip: 1, hang: 4, rise: [3.8, -5.8], untilLand: 1, heavy: 1 },
+};
+
 export const CHARS = [
   {
     id: 'superman', name: 'СУПЕРМЕН', title: 'Людина зі сталі',
@@ -92,17 +133,57 @@ export const CHARS = [
     ],
     fin: { btn: 'H', name: 'НА ОРБІТУ', len: 184, gone: 115 },
   },
+  {
+    id: 'supergirl', name: 'СУПЕРГЬОРЛ', title: 'Дівчина зі сталі',
+    w: 8, h: 55, ch: 34,
+    walkF: 1.7, walkB: 1.35, jumpVy: 7.3, jumpVx: 1.9, dashV: 4.1,
+    moves: supergirlMoves,
+    stand: { P: 'sg_p', K: 'sg_k', H: 'sg_h' },
+    crouch: { P: 'sg_cp', K: 'sg_ck', H: 'sg_ch' },
+    airN: { P: 'sg_jp', K: 'sg_jk', H: 'sg_jk' },
+    throw: 'sg_throw',
+    specials: [
+      { motion: 'DF', btn: 'K', mv: 'sg_wind' },
+      { motion: 'DF', btn: 'P', mv: 'sg_beam', air: 1 },
+      { motion: 'DD', btn: 'K', mv: 'sg_hover', air: 1 },
+      { motion: 'DB', btn: 'P', mv: 'sg_cross' },
+      { motion: 'DD', btn: 'H', mv: 'sg_flare' },
+    ],
+    fin: { btn: 'H', name: 'ОСТАННЯ ДОЧКА КРИПТОНУ', len: 186, gone: 130 },
+  },
+  {
+    id: 'mary', name: 'МЕРІ ЕМБРІ', title: 'Грозова безсмертна',
+    w: 9, h: 57, ch: 37,
+    walkF: 1.25, walkB: 1.0, jumpVy: 7.2, jumpVx: 1.65, dashV: 3.4,
+    moves: maryMoves,
+    stand: { P: 'm_p', K: 'm_k', H: 'm_h' },
+    crouch: { P: 'm_cp', K: 'm_ck', H: 'm_ch' },
+    airN: { P: 'm_jp', K: 'm_jk', H: 'm_jk' },
+    throw: 'm_throw',
+    specials: [
+      { motion: 'BF', btn: 'P', mv: 'm_wall' },
+      { motion: 'DF', btn: 'P', mv: 'm_bolt' },
+      { motion: 'DF', btn: 'K', mv: 'm_pull' },
+      { motion: 'DB', btn: 'K', mv: 'm_parry' },
+      { hold: 'D', btn: 'H', mv: 'm_gale', air: 1 },
+    ],
+    fin: { btn: 'H', name: 'ФУРА ЛОС-АНДЖЕЛЕСА', len: 182, gone: 120 },
+  },
 ];
 
-// У грі активні лише два основні бійці: Супермен і Хенкок.
+// У грі 4 активні бійці: Супермен, Хенкок, Супергьорл і Мері Ембрі.
 export const ROSTER = [
   { ch: 0, name: 'СУПЕРМЕН', title: 'Людина зі сталі', atlas: 'superman-2025' },
   { ch: 1, name: 'ХЕНКОК', title: 'Герой Лос-Анджелеса', atlas: 'hancock-street' },
+  { ch: 2, name: 'СУПЕРГЬОРЛ', title: 'Дівчина зі сталі', atlas: 'supergirl-2026' },
+  { ch: 3, name: 'МЕРІ ЕМБРІ', title: 'Грозова безсмертна', atlas: 'mary-embrey' },
 ];
 
 export const FINISHERS = [
   [CHARS[0].fin, { name: 'КРИЖАНА МОГИЛА', gone: 108, len: 166 }, { name: 'СОНЯЧНИЙ УДАР', gone: 110, len: 168 }],
   [CHARS[1].fin, { name: 'ПАДІННЯ МЕТЕОРА', gone: 109, len: 166 }, { name: 'ОКО БУРІ', gone: 118, len: 176 }],
+  [CHARS[2].fin, { name: 'НАДНОВА СПАЛАХУ', gone: 112, len: 170 }, { name: 'УРАГАН І ЗРІЗ', gone: 116, len: 172 }],
+  [CHARS[3].fin, { name: 'ГРОЗОВИЙ ФРОНТ', gone: 114, len: 172 }, { name: 'ПРОЛОМ КРІЗЬ СТІНУ', gone: 116, len: 174 }],
 ];
 
 // Комбінації, зібрані з frame data. Нотація: P — рука, K — нога, H — сильний,
@@ -124,5 +205,21 @@ export const COMBOS = [
     { name: 'Розгін', notation: 'K, K, H → ←→H', hits: 4, seq: [['K', 2], ['', 9], ['K', 2], ['', 8], ['H', 2], ['', 8], ['B', 2], ['F', 2], ['FH', 2], ['', 80]] },
     { name: 'На зліт', notation: '↓+H, P → ←→H', hits: 3, seq: [['DH', 2], ['', 44], ['P', 2], ['', 3], ['B', 2], ['F', 2], ['FH', 2], ['', 90]] },
     { name: 'З висоти', notation: 'стрибок K, P, H → ↓↓H', hits: 4, jump: 1, seq: [['UF', 2], ['', 22], ['K', 2], ['', 18], ['P', 2], ['', 7], ['H', 2], ['', 8], ['D', 2], ['', 2], ['D', 2], ['DH', 2], ['', 80]] },
+  ],
+  [
+    { name: 'Криптоніанський шквал', notation: 'P, P, K, H', hits: 4, seq: [['P', 2], ['', 5], ['P', 2], ['', 7], ['K', 2], ['', 9], ['H', 2], ['', 60]] },
+    { name: 'Сонячний спалах', notation: 'P, P, K, H → ↓↓H', hits: 5, seq: [['P', 2], ['', 5], ['P', 2], ['', 7], ['K', 2], ['', 9], ['H', 2], ['', 4], ['D', 2], ['', 2], ['D', 2], ['DH', 2], ['', 80]] },
+    { name: 'Крос-ап із повітря', notation: 'K, K, H → ↓←P', hits: 4, seq: [['K', 2], ['', 7], ['K', 2], ['', 9], ['H', 2], ['', 4], ['D', 2], ['DB', 2], ['BP', 2], ['', 80]] },
+    { name: 'Коліно й сальто', notation: 'K, K → ↓↓H', hits: 3, seq: [['K', 2], ['', 7], ['K', 2], ['', 8], ['D', 2], ['', 2], ['D', 2], ['DH', 2], ['', 80]] },
+    { name: 'Паріння над ворогом', notation: 'стрибок P → ↓↓K → K', hits: 2, jump: 1, seq: [['UF', 2], ['', 16], ['P', 2], ['', 4], ['D', 2], ['', 2], ['D', 2], ['DK', 2], ['', 6], ['K', 2], ['', 60]] },
+    { name: 'Удар із висоти', notation: 'стрибок K, P, P, K, H', hits: 5, jump: 1, seq: [['UF', 2], ['', 16], ['K', 2], ['', 18], ['P', 2], ['', 5], ['P', 2], ['', 7], ['K', 2], ['', 9], ['H', 2], ['', 60]] },
+  ],
+  [
+    { name: 'Сталева леді', notation: 'P, P, K, H', hits: 4, seq: [['P', 2], ['', 7], ['P', 2], ['', 8], ['K', 2], ['', 11], ['H', 2], ['', 60]] },
+    { name: 'Удар крізь стіну', notation: 'P, P → ←→P', hits: 3, seq: [['P', 2], ['', 7], ['P', 2], ['', 6], ['B', 2], ['F', 2], ['FP', 2], ['', 90]] },
+    { name: 'Гроза з небес', notation: 'K, K, H → ↓→P', hits: 4, seq: [['K', 2], ['', 8], ['K', 2], ['', 11], ['H', 2], ['', 6], ['D', 2], ['DF', 2], ['FP', 2], ['', 80]] },
+    { name: 'Аперкот у блискавку', notation: '↓+H → ↓→P', hits: 2, seq: [['DH', 2], ['', 6], ['D', 2], ['DF', 2], ['FP', 2], ['', 80]] },
+    { name: 'Вихор і серія', notation: '↓→K, P, P, H', hits: 4, seq: [['D', 2], ['DF', 2], ['FK', 2], ['', 28], ['P', 2], ['', 7], ['P', 2], ['', 8], ['H', 2], ['', 60]] },
+    { name: 'Небесний розгін', notation: 'стрибок K, P, P, K, H', hits: 5, jump: 1, seq: [['UF', 2], ['', 22], ['K', 2], ['', 17], ['P', 2], ['', 7], ['P', 2], ['', 8], ['K', 2], ['', 11], ['H', 2], ['', 60]] },
   ],
 ];

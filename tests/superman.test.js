@@ -30,7 +30,7 @@ test('Спрайтові Супермени використовують ори�
 });
 
 test('Атлас Супермена 3D покриває прийоми, приземлення та добивання', () => {
-  const atlasUrl = new URL('../public/sprites/superman-rig.json', import.meta.url);
+  const atlasUrl = new URL('../docs/legacy-sprites/superman-rig.json', import.meta.url);
   const atlas = JSON.parse(readFileSync(atlasUrl, 'utf8'));
   for (const [file] of atlas.pages) assert.ok(existsSync(new URL(file, atlasUrl)), file);
   for (const [page, x, y, w, h] of atlas.frames) {
@@ -56,7 +56,7 @@ test('Атлас Супермена 3D покриває прийоми, приз
 });
 
 test('Супермен 3D починає крок і повертається в стійку з поточної фази кроку', () => {
-  const url = new URL('../public/sprites/superman-rig.json', import.meta.url);
+  const url = new URL('../docs/legacy-sprites/superman-rig.json', import.meta.url);
   const atlas = JSON.parse(readFileSync(url, 'utf8'));
   const key = (name,i=0) => atlas.frames[atlas.clips[name].frames[i][1]];
   const memory = {};
@@ -71,7 +71,7 @@ test('Супермен 3D починає крок і повертається в
 });
 
 test('Перекид із переходом за спину суперника програє приземлення', () => {
-  const atlas = JSON.parse(readFileSync(new URL('../public/sprites/superman-rig.json',import.meta.url)));
+  const atlas = JSON.parse(readFileSync(new URL('../docs/legacy-sprites/superman-rig.json',import.meta.url)));
   const s = fightSession(5,1);
   const [f,o] = s.F;
   f.x = 255;
@@ -91,7 +91,7 @@ test('Перекид із переходом за спину суперника 
 });
 
 test('Пікірування з різних висот послідовно добирає пози до контакту з підлогою', () => {
-  const atlas = JSON.parse(readFileSync(new URL('../public/sprites/superman-rig.json',import.meta.url)));
+  const atlas = JSON.parse(readFileSync(new URL('../docs/legacy-sprites/superman-rig.json',import.meta.url)));
   for (const [delay,id] of [[0,'shortDive'],[2,'shortDive'],[12,'z_dive'],[15,'z_dive'],[32,'shortDive']]) {
     const s = fightSession(0,1);
     const [f,o] = s.F;
