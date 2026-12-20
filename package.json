@@ -6,7 +6,9 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "test:hooks": "python -B .codex/hooks/tests/test_spvshk_hooks.py -v",
+    "check:agents": "python tools/check_agents.py"
   },
   "engines": {
     "node": ">=20"

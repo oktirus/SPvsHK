@@ -91,6 +91,31 @@ class SpvshkHookTests(unittest.TestCase):
                     "tool_input": {"file_path": str(root / "public/js/render/renderer.js"), "new_string": "const y = 2;"},
                 })
                 self.assertIn("npm start", rnd_res["hookSpecificOutput"]["additionalContext"])
+                self.assertIn("spvshk-qa-release", rnd_res["hookSpecificOutput"]["additionalContext"])
+
+                audio_res = hooks.handle({
+                    "hook_event_name": "PostToolUse",
+                    "tool_name": "Edit",
+                    "cwd": str(root),
+                    "tool_input": {"file_path": str(root / "public/js/audio.js"), "new_string": "const gain = 0.5;"},
+                })
+                self.assertIn("audio-design", audio_res["hookSpecificOutput"]["additionalContext"])
+
+                net_res = hooks.handle({
+                    "hook_event_name": "PostToolUse",
+                    "tool_name": "Edit",
+                    "cwd": str(root),
+                    "tool_input": {"file_path": str(root / "public/js/net/lockstep.js"), "new_string": "const t = 0;"},
+                })
+                self.assertIn("multiplayer", net_res["hookSpecificOutput"]["additionalContext"])
+
+                agent_res = hooks.handle({
+                    "hook_event_name": "PostToolUse",
+                    "tool_name": "Edit",
+                    "cwd": str(root),
+                    "tool_input": {"file_path": str(root / "AGENTS.md"), "new_string": "test"},
+                })
+                self.assertIn("check:agents", agent_res["hookSpecificOutput"]["additionalContext"])
 
     def test_router_matches_ukrainian_prompts(self):
         cases = (
@@ -98,6 +123,13 @@ class SpvshkHookTests(unittest.TestCase):
             ("Перевір спрайт-аркуш і нарізку NB3", "nb3-sprite-pipeline"),
             ("Поправ позу Хенкок 3 RP10", "spvshk-java-sprites"),
             ("Додай іскри удару через pixelfx", "pixelfx"),
+            ("Налаштуй дакінг музики під диктора", "audio-design"),
+            ("Перевір мобільний геймпад і HUD на 390px", "game-ui-ux"),
+            ("Перевір онлайн lockstep і розсинхрон", "multiplayer"),
+            ("Прожени QA і деплой на сервер", "spvshk-qa-release"),
+            ("Виклич gemini-nano-banana-3 через gemini-api", "gemini-api-dev"),
+            ("Посили hitstop і відчуття удару", "game-feel"),
+            ("Агент зациклився і ходить по колу з багом", "break-ai-fix-loops"),
         )
         for prompt, expected in cases:
             with self.subTest(prompt=prompt):

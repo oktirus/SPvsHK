@@ -97,6 +97,38 @@ def is_render_file(path: Path) -> bool:
     return len(parts) >= 3 and parts[0] == "public" and parts[1] == "js" and parts[2] == "render"
 
 
+def is_ui_entry_file(path: Path) -> bool:
+    if path.suffix.lower() not in {".js", ".css", ".html"} or not path.is_relative_to(ROOT):
+        return False
+    parts = [p.lower() for p in path.relative_to(ROOT).parts]
+    if parts == ["public", "index.html"] or parts == ["public", "style.css"]:
+        return True
+    return len(parts) == 3 and parts[0] == "public" and parts[1] == "js" and parts[2] in {"main.js", "touch-pad.js"}
+
+
+def is_audio_file(path: Path) -> bool:
+    if not path.is_relative_to(ROOT):
+        return False
+    parts = [p.lower() for p in path.relative_to(ROOT).parts]
+    return parts == ["public", "js", "audio.js"]
+
+
+def is_net_file(path: Path) -> bool:
+    if path.suffix.lower() != ".js" or not path.is_relative_to(ROOT):
+        return False
+    parts = [p.lower() for p in path.relative_to(ROOT).parts]
+    return parts == ["server.js"] or (len(parts) >= 3 and parts[0] == "public" and parts[1] == "js" and parts[2] == "net")
+
+
+def is_agent_config_file(path: Path) -> bool:
+    if not path.is_relative_to(ROOT):
+        return False
+    parts = [p.lower() for p in path.relative_to(ROOT).parts]
+    if parts in (["agents.md"], ["claude.md"]):
+        return True
+    return len(parts) >= 2 and parts[0] in {".agents", ".claude"} and parts[1] == "skills"
+
+
 def destructive_command(event: dict) -> str | None:
     value = tool_input(event)
     command = value.get("command") or value.get("cmd") or ""
@@ -164,11 +196,32 @@ def post_tool(event: dict) -> dict | None:
                 "additionalContext": "Simulation file changed: run `npm test` to verify determinism, combos, and lockstep hashes.",
             }
         }
-    if any(is_render_file(p) for p in paths):
+    if any(is_render_file(p) for p in paths) or any(is_ui_entry_file(p) for p in paths):
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PostToolUse",
-                "additionalContext": "Render file changed: verify with `npm test` and inspect in a real browser (`npm start`) across both facing directions.",
+                "additionalContext": "Render/UI file changed: verify with `npm test` and follow `spvshk-qa-release` in a real browser (`npm start`, both facing directions, mobile 390px, 0 console errors).",
+            }
+        }
+    if any(is_audio_file(p) for p in paths):
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": "Audio file changed: run `npm test` (including `tests/audio.test.js`) and check `audio-design` (loudness, ducking, AudioContext unlock).",
+            }
+        }
+    if any(is_net_file(p) for p in paths):
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": "Network/server file changed: run `npm test` and verify `__game.S` lockstep hashes across two tabs (`spvshk-qa-release`, `multiplayer`).",
+            }
+        }
+    if any(is_agent_config_file(p) for p in paths):
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": "Agent rules or skills changed: run `npm run check:agents` (`python tools/check_agents.py`) to verify frontmatter, mirrors, and links.",
             }
         }
     return None
@@ -180,6 +233,13 @@ ROUTES = (
     (r"\b(?:java|rp10|rp16|hancock-java)\b|хенкок\s*3", "spvshk-java-sprites"),
     (r"\b(?:pixelfx|vfx|spark|slash|impact)\b|ефект|іскр|спалах", "pixelfx (tools/pixelfx/)"),
     (r"\b(?:blender|rig|glb|superman-rig)\b|блендер|скелет|3d", "blender-animation or game-dev-combat-animation (docs/BLENDER_PIPELINE.md)"),
+    (r"\b(?:gemini-api|nano-banana-3|lyria|gemini-decision)\b|gemini\s+api", "gemini-api-dev or gemini-api-cli"),
+    (r"\b(?:audio|sfx|bgm|ducking|loudness|webaudio)\b|звук|музик|саундтрек|диктор|дакінг", "audio-design"),
+    (r"\b(?:hud|ui|ux|touch-pad|gamepad|safe\s*area|mobile|390px)\b|інтерфейс|меню|геймпад|мобільн|тач", "game-ui-ux or web-games"),
+    (r"\b(?:lockstep|websocket|multiplayer|netcode|desync|rollback)\b|онлайн|мереж|розсинхрон|кімнат", "multiplayer"),
+    (r"\b(?:qa|playtest|visual\s+regression|playwright|fps|profil|deploy|release)\b|реліз|деплой|візуальн\w+\s+регрес|профілюван", "spvshk-qa-release"),
+    (r"\b(?:juice|hitstop|hit-stop|screen\s*shake|knockback|squash)\b|відчуття\s+удару|тряск\w+\s+екран", "game-feel or disney-animation-rule-skill"),
+    (r"\b(?:fix\s+loop|stuck|retry\s+loop|fingerprint)\b|зациклив|ходить\s+по\s+колу|не\s+допомагає\s+фікс", "break-ai-fix-loops"),
     (r"\b(?:combat|attack|combo|pose|motion)\b|бій|удар|комбо|поза|анімац", "game-dev-combat-animation or disney-animation-rule-skill"),
 )
 
