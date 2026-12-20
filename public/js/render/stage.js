@@ -185,7 +185,15 @@ export function drawProp(ctx, arena, x, y, shot = false, art = null, kind = null
   }
 }
 
-export function drawProps(ctx, state, cam, time, art = null) {
+export const ROOFTOP_PUDDLES = [
+  { x: 68,  yOff: -3.5, rx: 14, ry: 2.2 },
+  { x: 192, yOff: 9.5,  rx: 32, ry: 5.8 },
+  { x: 310, yOff: -2.0, rx: 22, ry: 3.0 },
+  { x: 350, yOff: 16.0, rx: 38, ry: 6.2 },
+  { x: 492, yOff: -3.5, rx: 14, ry: 2.2 },
+];
+
+export function drawProps(ctx, state, cam, time, art = null, fighters = null) {
   const arena = ARENAS[state.arena];
   const items = arenaProps(arena);
   state.props.forEach((ready, i) => {
@@ -195,18 +203,27 @@ export function drawProps(ctx, state, cam, time, art = null) {
     const isSprite = !!propSheetRef(item.kind, art);
     // Предмети лишаються біля парапету / балюстради (y = FLOOR_Y - 1), створюючи глибину відносно бійців
     drawProp(ctx, arena, x, isSprite ? FLOOR_Y - 1 : FLOOR_Y - 3, false, art, item.kind, time, 1);
-    // Плавний індикатор інтерактивного предмета над об'єктом
-    const bob = Math.sin(time * 0.14 + i) * 1.4;
+    // Дистанційно-адаптивний індикатор предмета: спокійний здалеку, яскравий поблизу
+    const minDist = fighters
+      ? Math.min(...fighters.map((f) => Math.abs(f.x - item.x)))
+      : 0;
+    const near = minDist <= 56;
+    const indAlpha = fighters ? (near ? 0.96 : 0.42) : 0.92;
+    const sc = near ? 1.04 : 0.78;
+    const bob = Math.sin(time * 0.14 + i) * (near ? 1.5 : 0.8);
     const offY = item.kind === 'brick' ? 22 : item.kind === 'bench' || item.kind === 'hydrant' ? 26 : item.kind === 'scooter' ? 32 : 30;
     const iy = isSprite ? FLOOR_Y - offY + bob : FLOOR_Y - 15 - (Math.floor(time / 14) % 2);
+    ctx.save();
+    ctx.globalAlpha = indAlpha;
     ctx.fillStyle = '#140d24';
     ctx.beginPath();
-    ctx.moveTo(x, iy + 3.5); ctx.lineTo(x - 3.2, iy - 1); ctx.lineTo(x + 3.2, iy - 1); ctx.closePath();
+    ctx.moveTo(x, iy + 3.5 * sc); ctx.lineTo(x - 3.2 * sc, iy - 1 * sc); ctx.lineTo(x + 3.2 * sc, iy - 1 * sc); ctx.closePath();
     ctx.fill();
     ctx.fillStyle = item.color || arena.color;
     ctx.beginPath();
-    ctx.moveTo(x, iy + 2.4); ctx.lineTo(x - 2.2, iy - 0.5); ctx.lineTo(x + 2.2, iy - 0.5); ctx.closePath();
+    ctx.moveTo(x, iy + 2.4 * sc); ctx.lineTo(x - 2.2 * sc, iy - 0.5 * sc); ctx.lineTo(x + 2.2 * sc, iy - 0.5 * sc); ctx.closePath();
     ctx.fill();
+    ctx.restore();
   });
 }
 
@@ -425,21 +442,175 @@ function drawParkForegroundLeaves(ctx, camX, time) {
   }
 }
 
+function drawRooftopDynamics(ctx, camX, time, pulse = 0) {
+  const bgOff = camX * 0.35;
+  const surge = Math.max(0, Math.min(1, pulse / 48));
+
+  // 1. Повільні напівпрозорі західні хмари (спокійний фон, не відволікають від бою)
+  for (let i = 0; i < 4; i++) {
+    const cx = (((i * 128 + time * (0.045 + (i % 2) * 0.02)) % 500) - 55) - bgOff * 0.45;
+    const cy = 22 + (i % 3) * 14;
+    const rw = 34 + (i % 3) * 12;
+    const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rw);
+    cg.addColorStop(0, i % 2 ? 'rgba(255, 198, 138, 0.20)' : 'rgba(244, 152, 128, 0.16)');
+    cg.addColorStop(1, 'rgba(244, 152, 128, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rw, 7.5 + (i % 2) * 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 2. Мерехтіння відблиску сонця на воді порту (вирівняно під реальний диск сонця x=242u)
+  const sunX = 242 - bgOff;
+  for (let k = 0; k < 7; k++) {
+    const wy = 79 + k * 2.5;
+    const w = 26 - k * 2.0 + Math.sin(time * 0.09 + k * 1.4) * 5;
+    const a = (0.30 + 0.14 * Math.sin(time * 0.11 + k * 2.1)) * (1 - k * 0.08);
+    ctx.fillStyle = `rgba(255, 224, 136, ${a.toFixed(2)})`;
+    ctx.fillRect(sunX - w * 0.5, wy, w, 1.0);
+  }
+
+  // 2b. Далекий портовий корабель / буксир, що повільно пливе затокою (y≈86u)
+  const shipProgress = ((time * 0.028) % 86);
+  const shipX = 186 + shipProgress - bgOff;
+  const shipY = 86.2 + Math.sin(time * 0.04) * 0.3;
+  if (shipX > 165 - bgOff && shipX < 268 - bgOff) {
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = '#33203d';
+    ctx.beginPath();
+    ctx.moveTo(shipX - 7, shipY);
+    ctx.lineTo(shipX + 6, shipY);
+    ctx.lineTo(shipX + 8.5, shipY - 2.0);
+    ctx.lineTo(shipX - 6, shipY - 2.0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(shipX - 4.2, shipY - 4.2, 4.4, 2.2);
+    ctx.fillRect(shipX + 0.8, shipY - 3.6, 2.6, 1.6);
+    // Теплий вогник рубки та тонкий слід на воді
+    ctx.fillStyle = 'rgba(255, 228, 146, 0.85)';
+    ctx.fillRect(shipX - 3.1, shipY - 3.5, 1.2, 0.9);
+    ctx.strokeStyle = 'rgba(255, 210, 148, 0.30)';
+    ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(shipX - 7.5, shipY + 0.3); ctx.lineTo(shipX - 18, shipY + 0.6); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. М'які маяки на реальних портових кранах (вирівняно під сталеві верхівки!)
+  const blink = 0.55 + 0.45 * Math.sin(time * 0.08);
+  const bRad = 3.2 + blink * 1.8 + surge * 2.4;
+  for (const [bx, by] of [[198, 69], [258, 72], [291, 70], [308, 72]]) {
+    const px = bx - bgOff;
+    const hg = ctx.createRadialGradient(px, by, 0.3, px, by, bRad);
+    hg.addColorStop(0, `rgba(255, 118, 102, ${(0.82 * blink).toFixed(2)})`);
+    hg.addColorStop(0.45, `rgba(255, 62, 62, ${(0.32 * blink).toFixed(2)})`);
+    hg.addColorStop(1, 'rgba(255, 42, 42, 0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(px, by, bRad, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 4. Легкий дим із вентиляційних труб / димарів дахів середнього плану
+  for (const [sx0, sy0] of [[126, 94], [231, 98], [282, 86]]) {
+    const sx = sx0 - bgOff * 0.85;
+    for (let p = 0; p < 4; p++) {
+      const k = ((time * 0.012 + p * 0.25) % 1);
+      const px = sx + k * 14 + Math.sin(time * 0.04 + p) * 2;
+      const py = sy0 - k * 22;
+      const r = 2.6 + k * 6.4;
+      ctx.fillStyle = `rgba(218, 186, 178, ${(0.18 * (1 - k)).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // 4b. Обертання лопатей вентилятора даху + м'який відблиск кондиціонера
+  const fanX = 232 - bgOff, fanY = 99.8;
+  ctx.save();
+  ctx.translate(fanX, fanY);
+  ctx.rotate(time * 0.14);
+  ctx.strokeStyle = 'rgba(255, 224, 178, 0.36)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-2.4, 0); ctx.lineTo(2.4, 0);
+  ctx.moveTo(0, -1.3); ctx.lineTo(0, 1.3);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4c. Легке коливання дротів між сусідніми дахами
+  const sway = Math.sin(time * 0.055) * (0.9 + surge * 1.6);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(32, 18, 42, 0.58)';
+  ctx.lineWidth = 0.65;
+  ctx.beginPath();
+  ctx.moveTo(176 - bgOff, 106);
+  ctx.quadraticCurveTo(201 - bgOff, 109.5 + sway, 226 - bgOff, 105);
+  ctx.moveTo(276 - bgOff, 107);
+  ctx.quadraticCurveTo(296 - bgOff, 111.5 - sway * 0.8, 316 - bgOff, 106.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4d. Поступове ввімкнення/зігрівання вечірніх вікон у будинках
+  const winGlows = [
+    [13, 98], [52, 98], [76, 98], [326, 94], [344, 94], [368, 94],
+  ];
+  for (let i = 0; i < winGlows.length; i++) {
+    const wave = 0.25 + 0.75 * Math.max(0, Math.sin(time * 0.009 + i * 2.15));
+    if (wave < 0.32) continue;
+    const wx = winGlows[i][0] - bgOff;
+    const wy = winGlows[i][1];
+    ctx.fillStyle = `rgba(255, 214, 126, ${(0.18 * wave).toFixed(2)})`;
+    ctx.fillRect(wx - 2.0, wy - 3.2, 4.0, 6.4);
+  }
+
+  // 5. Спокійні птахи на далекому плані
+  ctx.strokeStyle = 'rgba(48, 26, 52, 0.58)';
+  ctx.lineWidth = 0.8;
+  for (let b = 0; b < 3; b++) {
+    const bx = (((410 - ((time * (0.12 + b * 0.03) + b * 115) % 460)) + 20)) - bgOff * 0.25;
+    const by = 24 + b * 8 + Math.sin(time * 0.06 + b * 2.2) * 2.4;
+    const flap = Math.sin(time * 0.20 + b * 1.8) * 1.9;
+    ctx.beginPath();
+    ctx.moveTo(bx - 3.0, by - flap);
+    ctx.quadraticCurveTo(bx - 1.1, by - 1.2, bx, by);
+    ctx.quadraticCurveTo(bx + 1.1, by - 1.2, bx + 3.0, by - flap);
+    ctx.stroke();
+  }
+
+  // 5b. Рідкісні м'які пориви вітру в небі (посилюються від parkPulse)
+  const gustStrength = 0.08 + surge * 0.14;
+  ctx.strokeStyle = `rgba(255, 232, 200, ${gustStrength.toFixed(2)})`;
+  ctx.lineWidth = 0.65;
+  for (let g = 0; g < 2; g++) {
+    const phase = (time * (0.75 + g * 0.35) + g * 240) % 520;
+    const gx = 420 - phase - bgOff * 0.3;
+    const gy = 48 + g * 26 + Math.sin(time * 0.04 + g) * 4;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.quadraticCurveTo(gx + 16, gy - 1.6, gx + 34, gy + 0.4);
+    ctx.stroke();
+  }
+
+  // 6. Тепла атмосферна димка за парапетом — краще відділяє темний силует Хенкока від будівель
+  const haze = ctx.createLinearGradient(0, FLOOR_Y - 58, 0, FLOOR_Y - 8);
+  haze.addColorStop(0, 'rgba(255, 178, 118, 0)');
+  haze.addColorStop(1, 'rgba(255, 182, 128, 0.14)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, FLOOR_Y - 58, VIEW_W, 50);
+
+  // 7. Дрібні золотисті пилинки в променях заходу сонця
+  for (let m = 0; m < 10; m++) {
+    const mx = (((m * 47 + time * (0.12 + (m % 3) * 0.04)) % 390) - 20) - bgOff * 0.5;
+    const my = 48 + (m % 5) * 16 + Math.sin(time * 0.035 + m * 1.8) * 3.5;
+    const a = 0.22 + 0.26 * Math.max(0, Math.sin(time * 0.05 + m * 2.1));
+    ctx.fillStyle = `rgba(255, 224, 152, ${a.toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(mx, my, 0.72, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 export function drawStage(ctx, st, camX, time, art = null, parkPulse = 0) {
   if (st.index === 0 && art?.bg && art?.floor) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     // Панорамне небо + порт + крани з м'яким паралаксом 0.35x (1616 px / 4 = 404u)
     ctx.drawImage(art.bg, -camX * 0.35, 0, 404, VIEW_H);
-    // Ледь помітні живі вогники маяків на портових кранах
-    const blink = Math.sin(time * 0.08) > 0.1;
-    if (blink) {
-      ctx.fillStyle = 'rgba(255, 86, 86, 0.85)';
-      for (const [bx, by] of [[197, 67], [308, 66], [336, 69]]) {
-        const px = bx - camX * 0.35;
-        ctx.fillRect(px - 0.6, by - 0.6, 1.2, 1.2);
-      }
-    }
+    drawRooftopDynamics(ctx, camX, time, parkPulse);
     // Передній план: цегляний парапет і бетонний дах 1:1 (2240 px / 4 = 560u = STAGE_W, висота 64u)
     ctx.drawImage(art.floor, -camX, FLOOR_Y - 36, STAGE_W, 64);
     ctx.restore();

@@ -235,23 +235,53 @@ function grabDmg(S, f, o, dmg, heavy, hitNum, totalDmgSoFar, finalBlow, gainMete
 function stepGrabScene(S, f, o, inp) {
   const t = f.t;
   if (f.ch === 0) {
-    // Супермен 2025 («Криптонський прес»): підйом у повітря -> удар -> лазер впритул -> розгром об бетон.
-    if (t <= 15) {
-      o.x = f.x + f.face * 17;
-      o.y = Math.round((t * 26) / 15);
-    } else if (t === 16) {
-      o.x = f.x + f.face * 17; o.y = 26;
-      grabDmg(S, f, o, 4, false, 1, 4, false);
-    } else if (t <= 37) {
-      o.x = f.x + f.face * 18; o.y = 27;
+    // Супермен 2025 («Криптонський прес» — 12-кадровий повітряний захват):
+    // клінч обома руками -> зліт у повітря -> лазер з очей впритул -> розгром об бетон.
+    if (t <= 8) {
+      f.y = 0;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 24));
+      o.y = 0;
+    } else if (t <= 12) {
+      f.y = 0;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 24));
+      o.y = Math.round(((t - 8) * 6) / 4);
+    } else if (t <= 22) {
+      const k = t - 12; // 1..10
+      f.y = Math.round((k * 44) / 10);
+      // Підйом строго за комірець (як на Image #2: dx=+22u, одна висота f.y===o.y без «дай п'ять»)
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 22));
+      o.y = f.y;
+      if (t === 16) grabDmg(S, f, o, 4, false, 1, 4, false);
+    } else if (t <= 38) {
+      f.y = 44;
+      // Перевірено візуально на dx_test.png: при dx = +22u обидва кулаки SM #75 стискають зібраний комірець HK #68 v2 (0 px зазору, коліна вільні!)
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 22));
+      o.y = 44;
       if (t === 24) S.ev.push({ e: 'beam', i: f.i, k: 'heat' });
       if (t === 34) grabDmg(S, f, o, 4, true, 2, 8, false);
+    } else if (t <= 42) {
+      // T02: тягне комірець по дузі вгору-назад (SM#71 + HK#67, dx=+22u, dy=+10u)
+      f.y = 44;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 22));
+      o.y = 54;
+    } else if (t <= 45) {
+      // T03: замах над головою по тому ж радіусу рук (SM#72 + HK#72, dx=+12u, dy=+20u)
+      f.y = 42;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 12));
+      o.y = 62;
+    } else if (t <= 47) {
+      // T04: силовий кидок вниз під -45° (SM#73 + HK#73, dx=+24u, dy=+6u)
+      f.y = 28;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 24));
+      o.y = 34;
     } else if (t <= 49) {
-      f.y = t < 44 ? (t - 38) * 2 : (49 - t) * 2;
-      o.x = f.x + f.face * 20;
-      o.y = Math.max(0, 27 - Math.round(((t - 38) * 27) / 11));
+      // T05: розтискання пальців і падіння на бетон (SM#78 + HK#74, dx=+34u, dy=-12u)
+      f.y = 18;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 34));
+      o.y = 6;
     } else if (t === 50) {
-      f.y = 0; o.y = 0; o.x = f.x + f.face * 20;
+      f.y = 4; o.y = 0;
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 36));
       S.ev.push({ e: 'slam', i: f.i });
       grabDmg(S, f, o, 6, true, 3, 14, true);
       const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
@@ -261,8 +291,10 @@ function stepGrabScene(S, f, o, inp) {
       } else {
         o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 2.5; o.vy = 4.6; o.juggle = 1;
       }
+    } else {
+      f.y = Math.max(0, 4 - (t - 50) * 2);
     }
-    if (t >= 62) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+    if (t >= 62) { f.y = 0; f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
   } else if (f.ch === 1) {
     // Хенкок («Вулична розправа»): притягування -> два коліна -> дворучний молот об дах.
     if (t <= 13) {

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newSession, step, BTN, INPUT_MASK, hashState } from '../public/js/sim/core.js';
 import { fightSession } from './helpers.js';
-import { superman2025Frame } from '../public/js/render/superman-2025-atlas.js';
-import { streetHancockFrame } from '../public/js/render/hancock-street-atlas.js';
+import { superman2025Frame, SM25_POSES } from '../public/js/render/superman-2025-atlas.js';
+import { streetHancockFrame, STREET_POSES } from '../public/js/render/hancock-street-atlas.js';
 
 function approachToRange(S, maxDist = 28) {
   for (let i = 0; i < 160 && Math.abs(S.F[1].x - S.F[0].x) > maxDist; i++) {
@@ -129,8 +129,8 @@ test('Атласи обох героїв повертають валідні к�
     for (const t of [0, 10, 25, 36, 52]) {
       const f0 = superman2025Frame({ st, t, mv: null });
       const f1 = streetHancockFrame({ st, t, mv: null });
-      assert.ok(Number.isInteger(f0) && f0 >= 0 && f0 < 60, `superman frame ${st}@${t} => ${f0}`);
-      assert.ok(Number.isInteger(f1) && f1 >= 0 && f1 < 60, `hancock frame ${st}@${t} => ${f1}`);
+      assert.ok(Number.isInteger(f0) && f0 >= 0 && f0 < SM25_POSES, `superman frame ${st}@${t} => ${f0}`);
+      assert.ok(Number.isInteger(f1) && f1 >= 0 && f1 < STREET_POSES, `hancock frame ${st}@${t} => ${f1}`);
     }
   }
 });

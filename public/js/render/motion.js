@@ -6,6 +6,11 @@ import { BODY, POSES, fighterPose, lerpPose, solve } from './rig.js';
 const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
 
 export function stagePositions([a,b]) {
+  // Під час скриптованих захватів/ульти не розводимо бійців штучним pad — зберігаємо точні піксельні координати контакту.
+  if (a.st === 'grab_att' || a.st === 'grab_vic' || b.st === 'grab_att' || b.st === 'grab_vic'
+      || a.st === 'ultra_att' || a.st === 'ultra_vic' || b.st === 'ultra_att' || b.st === 'ultra_vic') {
+    return [a.x, b.x];
+  }
   const dx = b.x-a.x, gap = Math.abs(dx);
   const minimum = CHARS[a.ch].w + CHARS[b.ch].w;
   // М'яко розвести стійки на останньому кроці. Крива дотикається до

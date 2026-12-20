@@ -4,8 +4,8 @@ import {
   step, BTN, METER_MAX, EX_COST, DRIVE_COST, ULTRA_COST, hashState,
 } from '../public/js/sim/core.js';
 import { fightSession } from './helpers.js';
-import { superman2025Frame } from '../public/js/render/superman-2025-atlas.js';
-import { streetHancockFrame } from '../public/js/render/hancock-street-atlas.js';
+import { superman2025Frame, SM25_POSES } from '../public/js/render/superman-2025-atlas.js';
+import { streetHancockFrame, STREET_POSES } from '../public/js/render/hancock-street-atlas.js';
 
 function closeTo(S, dist = 24) {
   for (let i = 0; i < 160 && Math.abs(S.F[1].x - S.F[0].x) > dist; i++) step(S, BTN.R, 0);
@@ -133,8 +133,8 @@ test('Атласи Супермена й Хенкока покривають dri
     for (const t of [0, 8, 14, 30, 50]) {
       const f0 = superman2025Frame({ st, t, mv: null });
       const f1 = streetHancockFrame({ st, t, mv: null });
-      assert.ok(Number.isInteger(f0) && f0 >= 0 && f0 < 60, `sm25 ${st}@${t}`);
-      assert.ok(Number.isInteger(f1) && f1 >= 0 && f1 < 60, `hk4 ${st}@${t}`);
+      assert.ok(Number.isInteger(f0) && f0 >= 0 && f0 < SM25_POSES, `sm25 ${st}@${t}`);
+      assert.ok(Number.isInteger(f1) && f1 >= 0 && f1 < STREET_POSES, `hk4 ${st}@${t}`);
     }
   }
 });

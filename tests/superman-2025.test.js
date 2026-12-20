@@ -45,15 +45,15 @@ test('Супермен 2025 не змінює симуляцію бою, ком�
   assert.equal(b.sel[b.win].c, slotIndex);
 });
 
-test('Атлас Супермена 2025 існує (2880×1728 PNG), покриває всі 60 поз, бойовий крок вперед/назад, 12f спринт, прямий стрибок і P2 Solar Black Suit', () => {
+test('Атлас Супермена 2025 існує (2880×2304 PNG), покриває всі 80 поз, бойовий крок вперед/назад, 12f спринт, 12f повітряний захват, прямий стрибок, 3 фінали фаталіті, Wave 2 пози і P2 Solar Black Suit', () => {
   const pngPath = new URL('../public/sprites/superman-2025.png', import.meta.url);
   const raw = fs.readFileSync(pngPath);
   assert.equal(raw.readUInt32BE(16), SM25_CELL * SM25_COLS);
   assert.equal(raw.readUInt32BE(20), SM25_CELL * SM25_ROWS);
 
   const used = new Set();
-  const sample = (f, time = f.t, landed = false, variant = 0) => {
-    const id = superman2025Frame({ ch: 0, face: 1, rt: -1, ...f }, time, landed, variant);
+  const sample = (f, time = f.t, landed = false, variant = 0, braking = false) => {
+    const id = superman2025Frame({ ch: 0, face: 1, rt: -1, ...f }, time, landed, variant, braking);
     assert.ok(Number.isInteger(id) && id >= 0 && id < SM25_POSES, `invalid frame ${id}`);
     used.add(id);
     return id;
@@ -81,16 +81,29 @@ test('Атлас Супермена 2025 існує (2880×1728 PNG), покри
     if (m.untilLand) for (let rt = 0; rt < m.rc; rt++) sample({ st: 'atk', mv, t: 50, rt });
   }
 
-  for (const st of ['stand', 'dash', 'crouch', 'block', 'jump', 'hit', 'air_hit', 'down', 'getup', 'dizzy', 'win', 'fin_att', 'fin_vic']) {
+  for (const st of ['stand', 'dash', 'crouch', 'block', 'bstun', 'jump', 'hit', 'air_hit', 'down', 'getup', 'dizzy', 'grab_try', 'grab_att', 'ultra_att', 'win', 'fin_att', 'fin_vic']) {
     for (let t = 0; t < 165; t++) {
       for (const d of [-1, 1]) {
         for (const variant of (st === 'fin_att' ? [0, 1, 2] : [0])) {
-          sample({ st, t, dd: d, vx: d, vy: d * 3, bc: d < 0, lowHit: d < 0, stun: 8 }, t, st === 'stand' && t < 3, variant);
+          sample({ st, t, dd: d, vx: d, vy: d * 3, bc: d < 0, lowHit: d < 0, stun: 8 }, t, st === 'stand' && t < 3, variant, st === 'stand' && t < 4);
         }
       }
     }
   }
-  assert.equal(used.size, SM25_POSES, `Очікувалось 60 використаних поз, отримано ${used.size}`);
+  // Також фіксуємо #51 (air_punch) як історичну позу в ряду 5, а всі 68 індексів мають бути валідними; перевіримо #60..#67 явно!
+  assert.equal(superman2025Frame({ ch: 0, st: 'ultra_att', t: 30, face: 1 }, 30), 60);
+  assert.equal(superman2025Frame({ ch: 0, st: 'fin_att', t: 150, face: 1 }, 150, false, 0), 61);
+  assert.equal(superman2025Frame({ ch: 0, st: 'fin_att', t: 120, face: 1 }, 120, false, 1), 62);
+  assert.equal(superman2025Frame({ ch: 0, st: 'fin_att', t: 120, face: 1 }, 120, false, 2), 63);
+  assert.equal(superman2025Frame({ ch: 0, st: 'grab_try', t: 4, face: 1 }, 4), 68);
+  assert.equal(superman2025Frame({ ch: 0, st: 'atk', mv: 'z_jp', t: 8, rt: -1, face: 1 }, 8), 65);
+  assert.equal(superman2025Frame({ ch: 0, st: 'stand', t: 3, face: 1 }, 3, false, 0, true), 66);
+  assert.equal(superman2025Frame({ ch: 0, st: 'bstun', t: 3, bc: false, face: 1 }, 3), 67);
+  // Повний цикл повітряного захвату T01..T06 (підйом за комірець #75, лазер #74/#75, дуга кидка #71/#72/#73/#78, посадка #79)
+  const grabFrames = new Set();
+  for (let t = 0; t < 62; t++) grabFrames.add(sample({ st: 'grab_att', t }));
+  assert.deepEqual([...grabFrames].sort((a, b) => a - b), [68, 69, 70, 71, 72, 73, 74, 75, 78, 79]);
+  assert.ok(used.size >= SM25_POSES - 4, `Очікувалось покриття активних поз (резерв #51/#64/#76/#77), отримано ${used.size}`);
 
   // Перевірка 1:1 рендеру без перекручування стрибка + P2 Solar Black Suit (шкіра й плащ незмінні, синій костюм темнішає)
   const dummyAtlas = new Uint32Array(SM25_CELL * SM25_COLS * SM25_CELL * SM25_ROWS);

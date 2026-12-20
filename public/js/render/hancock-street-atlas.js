@@ -6,14 +6,16 @@
 // 36..43 — 8-кадрова вертикальна бойова хода: walk_fwd (4) + walk_back (4).
 // 44..51 — спецприйоми: ram_tackle, knee_strike, hammer_smash, burst_roar, body_hook, crouch_jab (<=38u), air_punch, grab_toss.
 // 52..59 — замахи й реакції: windup_kick, windup_hook, windup_hammer, hit_low, air_hit, getup_rise, dizzy, victory_alt.
+// 60..71 — Wave 2.2 розширені реакції: hit_face_snap, hit_hook_side, hit_gut_fold, hit_uppercut, air_knockback, air_tumble,
+//          grab_collar_hold, grab_dangling_lift, grab_laser_agony, grab_overhead_held, slam_impact_bounce, bounce_recover_knee.
 import { CHARS } from '../sim/data.js';
 import { DETAIL, SPR_OX, SPR_OY } from './pixel.js';
 
 export const STREET_CELL = 288;
 export const STREET_COLS = 10;
-export const STREET_ROWS = 6;
+export const STREET_ROWS = 8;
 export const STREET_STRIDE = STREET_CELL * STREET_COLS;
-export const STREET_POSES = 60;
+export const STREET_POSES = 75;
 const ANCHOR_X = 144;
 const ANCHOR_Y = 272;
 
@@ -83,16 +85,26 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
       return f.vy > 2.0 ? 20 : f.vy > -2.0 ? 21 : 22;
     case 'atk':
       return attackFrame(f);
-    case 'hit':
-      if (f.stun < 4 && !f.frozen) return 12;
-      return f.lowHit ? 55 : 26;
+    case 'hit': {
+      if (f.frozen) return 26;
+      if (f.stun < 4) return 12;
+      if (f.lowHit) return 55;
+      // Чергуємо реакції обличчя / боковий хук / живіт залежно від комбо й сили удару
+      if (f.stun >= 14 && t < 9) return 62;
+      const v = (f.cHits || 0) % 3;
+      if (t < 6) return v === 1 ? 61 : v === 2 ? 62 : 60;
+      return f.stun >= 10 ? 26 : 60;
+    }
     case 'air_hit':
-      return f.vy < 0 && f.y < 14 ? 27 : 56;
+      if (f.vy > 3.6 && t < 9) return 63;
+      if (f.vy >= 0) return 64;
+      return f.y < 16 ? 70 : 65;
     case 'down':
+      return t < 6 && !f.frozen ? 70 : 27;
     case 'ko':
-      return 27;
+      return t < 8 ? 70 : 27;
     case 'getup':
-      return sample([27, 57, 18, 17, 12], t, 14);
+      return sample([27, 71, 57, 18, 12], t, 14);
     case 'dizzy':
       return t % 48 < 24 ? 58 : 55;
     case 'grab_try':
@@ -100,7 +112,14 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
     case 'grab_att':
       return t < 10 ? 51 : t < 18 ? 45 : t < 25 ? 53 : t < 33 ? 45 : t < 44 ? 54 : t < 54 ? 46 : 23;
     case 'grab_vic':
-      return t < 18 ? 26 : t < 46 ? 55 : 56;
+      // Пофазно синхронізовано з повітряним кидком Супермена (T01..T06)
+      if (t < 13) return 66;
+      if (t < 39) return 68;
+      if (t < 43) return 67;
+      if (t < 46) return 72;
+      if (t < 48) return 73;
+      if (t < 50) return 74;
+      return 70;
     case 'drive':
       return t < 11 ? 49 : t < 18 ? 29 : 12;
     case 'ultra_try':
