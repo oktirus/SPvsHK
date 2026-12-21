@@ -119,6 +119,7 @@ class SpvshkHookTests(unittest.TestCase):
 
     def test_router_matches_ukrainian_prompts(self):
         cases = (
+            ("Зроби безшовний idle-ріг і моргання для Хенкока", "lbs-idle-rig"),
             ("Зроби 12-кадровий біг для Хенкока", "run-biomechanics"),
             ("Перевір спрайт-аркуш і нарізку NB3", "nb3-sprite-pipeline"),
             ("Поправ позу Хенкок 3 RP10", "spvshk-java-sprites"),

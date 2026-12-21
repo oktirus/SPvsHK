@@ -10,6 +10,7 @@
 | Порівняти вигляд | [До і після](../Hancock_JavaGame/java-compare.png) · [Усі прийоми](../Hancock_JavaGame/java-fight-grid.png) · [Бій у темпі 0,5×](../Hancock_JavaGame/java-fight.mp4) |
 | Перевірити рухи базових моделей | [Критерії для силуету, контактів і переходів](../docs/combat-animation-standard.md) |
 | Створити або виправити 2D-цикл бігу (12f Split-Row NEAR/FAR) | [Стандарт 2D-бігу](../docs/RUN_LOCOMOTION_STANDARD.md) · [Скіл `$run-biomechanics`](../.agents/skills/run-biomechanics/SKILL.md) |
+| Створити або покращити спокійну стійку (`idle`, 432×432 HD LBS) | [Безшовний HD LBS idle-ріг](lbs-idle-rig.md) · [Скіл `$lbs-idle-rig`](../.agents/skills/lbs-idle-rig/SKILL.md) |
 | Нарізка, деспіл, QA-аудит і 60fps відео 2D-спрайтів (NB3 / `#00FF00`) | [Скіл `$nb3-sprite-pipeline`](../.agents/skills/nb3-sprite-pipeline/SKILL.md) (`nb3_sheet_cutout.py`, `chroma_sheet_cutout.py`, `render_nb3_comparison.py`) |
 | Згенерувати або адаптувати піксельні VFX / посилити анімацію | [Скіл `$pixelfx`](../.agents/skills/pixelfx/SKILL.md) (`tools/pixelfx/`) · [12 принципів Діснея](../.agents/skills/disney-animation-rule-skill/SKILL.md) |
 | Працювати з 3D-моделлю й рендером Супермена 3D у Blender | [Пайплайн Blender 5.2 LTS](../docs/BLENDER_PIPELINE.md) · скіли `blender-*` |

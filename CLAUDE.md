@@ -49,5 +49,5 @@ node tests/balance.js 2000 20001
 ## Скіли та хуки
 
 - Основні скіли проєкту живуть у `.agents/skills/` із дзеркалом у `.claude/skills/`. Після змін у скілах або правилах запускати `npm run check:agents`.
-- Ключові спеціалізовані скіли: `run-biomechanics`, `nb3-sprite-pipeline`, `spvshk-qa-release`, `spvshk-java-sprites`, `pixelfx`, `disney-animation-rule-skill`, `game-feel`, `audio-design`, `game-ui-ux`, `web-games`, `multiplayer`, `gemini-api-dev`, `gemini-api-cli`, `break-ai-fix-loops`, `art-consistency`, `blender-*`.
+- Ключові спеціалізовані скіли: `run-biomechanics`, `lbs-idle-rig`, `nb3-sprite-pipeline`, `spvshk-qa-release`, `spvshk-java-sprites`, `pixelfx`, `disney-animation-rule-skill`, `game-feel`, `audio-design`, `game-ui-ux`, `web-games`, `multiplayer`, `gemini-api-dev`, `gemini-api-cli`, `break-ai-fix-loops`, `art-consistency`, `blender-*`.
 - Спільні хуки безпеки, детермінованості та роутингу підключено через `.claude/settings.json` → `.codex/hooks/spvshk_hooks.py`.

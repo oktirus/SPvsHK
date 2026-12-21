@@ -58,7 +58,7 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
   switch (f.st) {
     case 'stand':
       if (landed && t < 5) return 23;
-      return 12 + (Math.floor(time / 9) % 4);
+      return 12 + (Math.floor(time / 11) % 4);
     case 'walk': {
       // Відступ назад — завжди вертикальний бойовий крок назад (40..43), без «бігу спиною вперед».
       if (f.vx * f.face < 0) {

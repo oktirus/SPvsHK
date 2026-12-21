@@ -228,6 +228,7 @@ def post_tool(event: dict) -> dict | None:
 
 
 ROUTES = (
+    (r"\b(?:idle|lbs|stance|breathing|blink)\b|стійк|спокійн|диханн|морганн", "lbs-idle-rig (knowledge/lbs-idle-rig.md)"),
     (r"\b(?:run|sprint|locomotion|stride)\b|біг|спринт|локомоц|крок", "run-biomechanics (docs/RUN_LOCOMOTION_STANDARD.md)"),
     (r"\b(?:nb3|chroma|cutout|spritesheet|sprite\s*sheet)\b|спрайт-аркуш|нарізк|хромаке|деспіл", "nb3-sprite-pipeline or pixel-art-sprites"),
     (r"\b(?:java|rp10|rp16|hancock-java)\b|хенкок\s*3", "spvshk-java-sprites"),

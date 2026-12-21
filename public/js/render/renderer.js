@@ -9,6 +9,7 @@ import { drawChar, UI_COLORS } from './characters.js';
 import { buildStage, drawStage, drawProp, drawProps, drawPropBreak, drawHydrantSpill, loadRooftopArt, ROOFTOP_PUDDLES } from './stage.js';
 import { drawStreetHancock, loadStreetHancock } from './hancock-street-atlas.js';
 import { drawSuperman2025, loadSuperman2025, sm25StrikePoint, sm25LimbPoint, SM25_EYES } from './superman-2025-atlas.js';
+import { loadAllIdleRigs, drawLbsIdleRig, LBS_IDLE_CELL, LBS_IDLE_ANCHOR_X, LBS_IDLE_ANCHOR_Y } from './lbs-idle-configs.js';
 import { drawHdFighter } from './hd-atlas.js';
 import { loadSupergirl2026, supergirl2026Frame } from './supergirl-2026-atlas.js';
 import { loadMaryEmbrey, maryEmbreyFrame } from './mary-embrey-atlas.js';
@@ -151,6 +152,8 @@ export class Renderer {
     });
     this.atlases = {};
     this.atlasErrors = new Set();
+    this.idleRigs = {};
+    loadAllIdleRigs((id, rig) => { this.idleRigs[id] = rig; });
     this.vfxAtlas = null;
     loadVfxAtlas().then(v => { this.vfxAtlas = v; }).catch(err => {
       console.error('Не вдалося завантажити pixelfx VFX', err);
@@ -176,6 +179,7 @@ export class Renderer {
     this.banner = null; this.hpLag = [100, 100]; this.pop = [null, null]; this.combo = [null, null]; this.maxCombo = [0, 0];
     this.previous = [null, null];
     this.prevFrozen = [false, false];
+    this.idlePhase = [0, 31];
     this.surfaceDecals = [];
     this.puddleRipples = [];
     this.lastMeter = [0, 0];
@@ -183,6 +187,7 @@ export class Renderer {
     this.lastRoundKey = '';
     this.walkTrack = [{ ticks: 0, dir: 0, brake: 0 }, { ticks: 0, dir: 0, brake: 0 }];
     this.rigMotion = [{}, {}];
+    for (const sp of this.spr) { sp.clothTick = null; sp.lastStepTime = null; }
   }
 
   addSurfaceDecal(x, kind = 'crack', r = 18) {
@@ -1164,7 +1169,8 @@ export class Renderer {
       // Перевернуте сплющене відображення бійців, що стоять поряд із калюжею
       const wave = Math.sin(this.time * 0.11 + pd.x * 0.05) * 1.4;
       for (const item of items) {
-        const ix = (item.type === 'hd' ? item.x / SCALE : item.x) * S4;
+        const isHiRes = item.type === 'hd' || item.type === 'lbs-idle';
+        const ix = (isHiRes ? item.x / SCALE : item.x) * S4;
         if (Math.abs(ix - px) > rx + 65) continue;
         c.save();
         c.globalAlpha = 0.22;
@@ -1176,6 +1182,11 @@ export class Renderer {
           const [apx, apy] = item.atlas?.anchors?.[item.id] || item.atlas?.defaultAnchor || [cellW * 0.5, cellH * 0.92];
           const sx = (item.id % cols) * cellW, sy = Math.floor(item.id / cols) * cellH;
           if (item.atlas?.img) c.drawImage(item.atlas.img, sx, sy, cellW, cellH, -apx * (4 / SCALE), -apy * (4 / SCALE), cellW * (4 / SCALE), cellH * (4 / SCALE));
+        } else if (item.type === 'lbs-idle') {
+          const src = (item.rig?.scratchHasFrame && item.rig.lastScratchAlt === !!item.alt)
+            ? item.rig.scratch
+            : (item.alt ? item.rig?.altBody : item.rig?.body);
+          if (src) c.drawImage(src, -LBS_IDLE_ANCHOR_X * (4 / SCALE), -LBS_IDLE_ANCHOR_Y * (4 / SCALE), LBS_IDLE_CELL * (4 / SCALE), LBS_IDLE_CELL * (4 / SCALE));
         } else {
           c.scale(S4 / DETAIL, S4 / DETAIL);
           c.drawImage(item.sp.c, -SPR_OX, -SPR_OY);
@@ -1425,10 +1436,17 @@ export class Renderer {
         // 2) М'яка широка тінь тіла
         g.fillStyle = `rgba(10, 6, 22, ${(0.28 * airFade).toFixed(3)})`;
         g.beginPath(); g.ellipse(footX, gy - 0.3, baseRx * 1.08 * (0.95 + (1 - contactK) * 0.18), baseRy * 1.04, 0, 0, Math.PI * 2); g.fill();
-        // 1) Контактна тінь безпосередньо під підошвами (тільки біля землі!)
+        // 1) Контактна тінь безпосередньо під кожною підошвою (для стоячої стійки — окремі плями під обома стопами!)
         if (contactK > 0.04) {
-          g.fillStyle = `rgba(8, 4, 18, ${(0.54 * contactK).toFixed(3)})`;
-          g.beginPath(); g.ellipse(footX, gy - 0.7, baseRx * 0.76 * contactK, baseRy * 0.70 * contactK, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = `rgba(8, 4, 18, ${(0.56 * contactK).toFixed(3)})`;
+          if (f.st === 'stand' && !prone && h < 8) {
+            const rearX = footX + f.face * (-15.0);
+            const frontX = footX + f.face * (9.5);
+            g.beginPath(); g.ellipse(rearX, gy - 0.6, 5.8 * contactK, 2.0 * contactK, 0, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.ellipse(frontX, gy - 0.6, 6.2 * contactK, 2.0 * contactK, 0, 0, Math.PI * 2); g.fill();
+          } else {
+            g.beginPath(); g.ellipse(footX, gy - 0.7, baseRx * 0.76 * contactK, baseRy * 0.70 * contactK, 0, 0, Math.PI * 2); g.fill();
+          }
         }
       }
       // сліди спецприйомів
@@ -1576,6 +1594,8 @@ export class Renderer {
       for (const item of [...this.pendingDrawFighters, ...this.pendingDrawSelect]) {
         if (item.type === 'hd') {
           drawHdFighter(c, item.atlas, item.id, item.x, item.y, item.face, item.scale, item.alt, item.post);
+        } else if (item.type === 'lbs-idle') {
+          drawLbsIdleRig(c, item.rig, item.x, item.y, item.face, item.tick, item.alt, item.post);
         } else {
           c.save();
           c.imageSmoothingEnabled = false;
@@ -1671,7 +1691,15 @@ export class Renderer {
       else if (sunFin) post = { tint: [[255, 220, 118], 0.22] };
       else if (S.arena === 0 && !hdActive) post = { tint: [[255, 206, 138], 0.08] };
     }
-    if (!f.stop || sp.clothTick == null) sp.clothTick = this.time;
+    // Окремий незалежний таймер фази кожного бійця (не синхронізований між героями, завмирає на hitstop)
+    if (!f.stop || sp.clothTick == null) {
+      if (sp.lastStepTime !== this.time) {
+        const dt = sp.lastStepTime == null ? 1 : Math.min(4, Math.max(0, this.time - sp.lastStepTime));
+        this.idlePhase[f.i] = (this.idlePhase[f.i] || 0) + dt;
+        sp.lastStepTime = this.time;
+      }
+      sp.clothTick = this.idlePhase[f.i];
+    }
     let hdPost = post ? { ...post } : null;
     if (f.stop > 0 && (f.st === 'hit' || f.st === 'air_hit' || f.st === 'dizzy') && f.stop % 2) hdPost = { ...(hdPost || {}), tint: hdPost?.tint || [[255, 244, 212], 0.24] };
     if (f.st === 'atk' && f.ex && this.time % 4 < 2) hdPost = { ...(hdPost || {}), tint: [[255, 224, 92], 0.34] };
@@ -1683,7 +1711,35 @@ export class Renderer {
     const frame = fin?.pose[f.i];
     const x = worldX - cam + (frame?.ox || 0);
     const y = gy - this.fighterHeight(S, f) - oy;
-    if (hdActive) {
+    const prevSt = this.previous[f.i];
+    const smBrake = this.walkTrack[f.i]?.brake || 0;
+    const idleRig = this.idleRigs[atlasId];
+    const lbsIdleActive = !!idleRig
+      && f.st === 'stand'
+      && !fin
+      && !(prevSt?.landed && f.t < 5)
+      && !(atlasId === 'superman-2025' && smBrake > 4 && f.t < 7)
+      && !hdPost?.sil
+      && !(hdPost?.dissolve > 0);
+    if (lbsIdleActive) {
+      // Безшовний 432×432 HD LBS-ріг спокійної стійки для всіх 4 героїв (0 швів, 0 px ковзання стоп, некратні цикли).
+      // При будь-якому переході (удар/блок/крок/стрибок/приземлення) переривається на 0-му кадрі на базовий атлас.
+      const { visLift, recoilX } = fighterVisualTransform(atlasId, f, S.F[1 - f.i], worldX, prevSt, smBrake);
+      if (atlasId === 'superman-2025' && S.arena === 0 && !f.ex && f.st !== 'drive' && f.st !== 'ultra_att') {
+        this.pendingHdBackFx.push({ kind: 'aura', x: worldX - f.face * 4, y: f.y + 34, ry: 96, inner: 'rgba(255, 206, 128, 0.14)', mid: 'rgba(255, 168, 92, 0.06)', ring: 'rgba(255, 210, 140, 0)', t: 0, dur: 1 });
+      }
+      const yOff = idleRig.cfg.yOffset || 0;
+      this.pendingDrawFighters.push({
+        type: 'lbs-idle',
+        rig: idleRig,
+        x: hdActive ? x * SCALE : (Math.round((x + recoilX) * DETAIL) / DETAIL) * SCALE,
+        y: hdActive ? y * SCALE : (Math.round((y - visLift) * DETAIL) / DETAIL) * SCALE + yOff,
+        face: f.face,
+        tick: sp.clothTick,
+        alt,
+        post: hdPost,
+      });
+    } else if (hdActive) {
       const id = frame?.atlasFrame ?? (atlasId === 'supergirl-2026'
         ? supergirl2026Frame(f, sp.clothTick, this.previous[f.i]?.landed, S.fin?.variant || 0)
         : maryEmbreyFrame(f, sp.clothTick, this.previous[f.i]?.landed, S.fin?.variant || 0));
@@ -1694,8 +1750,7 @@ export class Renderer {
       if (atlasId === 'hancock-street' && atlas) {
         drawStreetHancock(buf, atlas, f, pose, sp.clothTick, alt, gap, this.previous[f.i]?.landed, frame?.atlasFrame, S.fin?.variant || 0);
       } else if (atlasId === 'superman-2025' && atlas) {
-        const prevSt = this.previous[f.i];
-        const braking = f.st === 'stand' && (this.walkTrack[f.i]?.brake || 0) > 4;
+        const braking = f.st === 'stand' && smBrake > 4;
         drawSuperman2025(buf, atlas, f, pose, sp.clothTick, alt, gap, S.fin?.variant || 0, prevSt?.landed, frame?.atlasFrame, braking);
       } else drawChar(buf, f.ch, J, alt, sp.clothTick, f);
       if (post) {
@@ -1748,9 +1803,8 @@ export class Renderer {
       g.stroke();
       g.restore();
     }
-    if (!hdActive) {
-      const prevSt = this.previous[f.i];
-      const { rot, visLift, sx, sy, recoilX } = fighterVisualTransform(atlasId, f, S.F[1 - f.i], worldX, prevSt, this.walkTrack[f.i]?.brake || 0);
+    if (!hdActive && !lbsIdleActive) {
+      const { rot, visLift, sx, sy, recoilX } = fighterVisualTransform(atlasId, f, S.F[1 - f.i], worldX, prevSt, smBrake);
       // Тепле західне контрове світло позаду плечей (для арени даху)
       if (atlasId === 'superman-2025' && S.arena === 0 && !f.ex && f.st !== 'drive' && f.st !== 'ultra_att') {
         this.pendingHdBackFx.push({ kind: 'aura', x: worldX - f.face * 4, y: f.y + 34, ry: 96, inner: 'rgba(255, 206, 128, 0.14)', mid: 'rgba(255, 168, 92, 0.06)', ring: 'rgba(255, 210, 140, 0)', t: 0, dur: 1 });
@@ -3163,12 +3217,15 @@ export class Renderer {
       const driveReady = meter >= 200;
       const driveLabelX = i ? x0 + BW - 14 : x0 + 14;
       const chargeLabel = ultraReady ? 'УЛЬТРА!' : driveReady ? 'ЗАРЯД+' : 'ЗАРЯД';
-      const chargeCol = (ultraReady && Math.floor(this.time / 12) % 2) || segPulse > 0.35 ? '#ffe066' : accent;
+      const glowK = ultraReady ? 0.55 + 0.45 * Math.sin(this.time * 0.09) : 0;
+      const chargeCol = segPulse > 0.35 ? '#ffe066' : ultraReady ? (glowK > 0.4 ? '#ffe88a' : '#ffcf48') : accent;
+      c.font = `900 12px ${FONT}`;
+      const minLabelGap = Math.ceil(Math.max(c.measureText('УЛЬТРА!').width, c.measureText('ЗАРЯД+').width)) + 26;
       this.text(c, chargeLabel, driveLabelX, BY + BH + 16, 12, chargeCol, i ? 'right' : 'left');
       for (let d = 0; d < driveSegs; d++) {
         const sx = i
-          ? x0 + BW - 64 - (d + 1) * segW - d * segGap
-          : x0 + 64 + d * (segW + segGap);
+          ? x0 + BW - minLabelGap - (d + 1) * segW - d * segGap
+          : x0 + minLabelGap + d * (segW + segGap);
         const frac = Math.max(0, Math.min(1, (meter - d * 100) / 100));
         const fillCol = (d === fullSegs - 1 && segPulse > 0.15) ? '#ffffff' : ultraReady ? '#ffe066' : driveReady ? '#2ee8ff' : (i ? '#ff4a8a' : '#25b8e8');
         this.skewRect(c, sx, BY + BH + 7, segW, segH, skew * 0.55, 'rgba(22, 18, 38, 0.9)', fullSegs >= d + 1 ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.28)', 1.2);

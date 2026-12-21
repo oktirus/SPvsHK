@@ -587,12 +587,18 @@ function drawRooftopDynamics(ctx, camX, time, pulse = 0) {
     ctx.stroke();
   }
 
-  // 6. Тепла атмосферна димка за парапетом — краще відділяє темний силует Хенкока від будівель
+  // 6. Тепла атмосферна димка за парапетом + легке приглушення світлої кромки цегли на висоті підборідь/кулаків
   const haze = ctx.createLinearGradient(0, FLOOR_Y - 58, 0, FLOOR_Y - 8);
   haze.addColorStop(0, 'rgba(255, 178, 118, 0)');
   haze.addColorStop(1, 'rgba(255, 182, 128, 0.14)');
   ctx.fillStyle = haze;
   ctx.fillRect(0, FLOOR_Y - 58, VIEW_W, 50);
+  const parapetShade = ctx.createLinearGradient(0, FLOOR_Y - 40, 0, FLOOR_Y - 22);
+  parapetShade.addColorStop(0, 'rgba(20, 14, 30, 0)');
+  parapetShade.addColorStop(0.5, 'rgba(20, 14, 30, 0.14)');
+  parapetShade.addColorStop(1, 'rgba(20, 14, 30, 0)');
+  ctx.fillStyle = parapetShade;
+  ctx.fillRect(0, FLOOR_Y - 40, VIEW_W, 18);
 
   // 7. Дрібні золотисті пилинки в променях заходу сонця
   for (let m = 0; m < 10; m++) {
