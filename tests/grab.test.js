@@ -73,7 +73,7 @@ test('Спецзахват ламає активний блок (BTN.B) і за�
   assert.ok(maxAttT >= 55);
 });
 
-test('Спецзахват Хенкока (Вулична розправа) завдає 14 HP у 3 такти і підкидає жертву', () => {
+test('Спецзахват Хенкока (У небо й головою вниз) підкидає за екран і б’є головою рівно через 2 с (120 тіків, 14 HP)', () => {
   const S = fightSession(1, 0);
   approachToRange(S, 26);
 
@@ -82,13 +82,20 @@ test('Спецзахват Хенкока (Вулична розправа) за
   assert.equal(S.F[0].st, 'grab_att');
   assert.equal(S.F[1].st, 'grab_vic');
 
-  let sawSlam = false;
-  for (let i = 0; i < 75 && S.F[0].st === 'grab_att'; i++) {
+  let maxVictimY = 0;
+  let launchTick = -1;
+  let slamTick = -1;
+  for (let i = 0; i < 170 && S.F[0].st === 'grab_att'; i++) {
     step(S, 0, 0);
-    if (S.ev.some((e) => e.e === 'slam')) sawSlam = true;
+    maxVictimY = Math.max(maxVictimY, S.F[1].y);
+    if (launchTick < 0 && S.F[1].hp < hpBefore) launchTick = S.F[0].t;
+    if (slamTick < 0 && S.ev.some((e) => e.e === 'slam')) slamTick = S.F[0].t;
   }
 
-  assert.equal(sawSlam, true);
+  assert.ok(maxVictimY >= 300, `жертва має вилетіти високо за межі екрана (y=${maxVictimY})`);
+  assert.equal(launchTick, 16, 'кидок вгору має зафіксуватися після тіку t=15');
+  assert.equal(slamTick, 136, 'удар головою об бетон має зафіксуватися після тіку t=135');
+  assert.equal(slamTick - launchTick, 120, 'між кидком і падінням головою вниз рівно 2 секунди (120 тіків)');
   assert.equal(hpBefore - S.F[1].hp, 14);
   assert.equal(S.F[0].st, 'stand');
 });

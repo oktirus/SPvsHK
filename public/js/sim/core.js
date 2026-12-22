@@ -296,34 +296,48 @@ function stepGrabScene(S, f, o, inp) {
     }
     if (t >= 62) { f.y = 0; f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
   } else if (f.ch === 1) {
-    // Хенкок («Вулична розправа»): притягування -> два коліна -> дворучний молот об дах.
-    if (t <= 13) {
-      o.x = f.x + f.face * 16; o.y = 0;
-    } else if (t === 14) {
-      o.x = f.x + f.face * 16; o.y = 0;
-      grabDmg(S, f, o, 4, false, 1, 4, false);
-    } else if (t <= 29) {
-      o.x = f.x + f.face * 17;
-      o.y = Math.round(((t - 14) * 14) / 15);
-    } else if (t === 30) {
-      o.x = f.x + f.face * 17; o.y = 14;
-      grabDmg(S, f, o, 4, true, 2, 8, false);
-    } else if (t <= 47) {
-      o.x = f.x + f.face * 19;
-      o.y = Math.max(0, 14 - Math.max(0, t - 38));
-    } else if (t === 48) {
-      o.y = 0; o.x = f.x + f.face * 20;
+    // Хенкок («У небо й головою вниз»): підкидає противника високо за межі екрана (t=15),
+    // чекає схрестивши руки, а рівно через 2 секунди (t=135, Δ=120 тіків) ворог падає головою вниз об бетон (14 HP).
+    const landX = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 34));
+    if (t <= 8) {
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 20));
+      o.y = 0;
+    } else if (t <= 14) {
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 22));
+      o.y = Math.round(((t - 8) * 14) / 6);
+    } else if (t === 15) {
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * 24));
+      o.y = 20;
+      grabDmg(S, f, o, 4, true, 1, 4, false);
+    } else if (t <= 66) {
+      // Швидкий зліт угору далеко за межі екрана (o.y: 20 -> 340)
+      const k = t - 15; // 1..51
+      const p = Math.min(51, k);
+      o.x = Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * (24 + Math.round((p * 10) / 51))));
+      o.y = 20 + Math.round((p * 320) / 51);
+    } else if (t <= 118) {
+      // Ворог високо в небі (не видно на екрані), Хенкок спокійно чекає внизу
+      o.x = landX;
+      o.y = 340;
+    } else if (t <= 134) {
+      // Виразне падіння головою вниз через весь кадр (16 тіків: 185 -> 0, цілочисельний квадрат!)
+      const k = t - 118; // 1..16
+      o.x = landX;
+      o.y = Math.max(0, 185 - Math.round((k * k * 185) / 256));
+    } else if (t === 135) {
+      o.y = 0;
+      o.x = landX;
       S.ev.push({ e: 'slam', i: f.i });
-      grabDmg(S, f, o, 6, true, 3, 14, true);
+      grabDmg(S, f, o, 10, true, 2, 14, true);
       const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
       o.inv = 0;
       if (matchPoint) {
         o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.4;
       } else {
-        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 2.7; o.vy = 4.4; o.juggle = 1;
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 2.2; o.vy = 5.0; o.juggle = 1;
       }
     }
-    if (t >= 60) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
+    if (t >= 149) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
   } else if (f.ch === 2) {
     // Супергьорл («Криптоніанська карусель»): акробатичний обліт із 2 ударами ногами й кидком за спину (14 HP).
     if (t <= 17) {

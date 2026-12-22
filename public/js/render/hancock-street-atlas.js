@@ -6,18 +6,58 @@
 // 36..43 — 8-кадрова вертикальна бойова хода: walk_fwd (4) + walk_back (4).
 // 44..51 — спецприйоми: ram_tackle, knee_strike, hammer_smash, burst_roar, body_hook, crouch_jab (<=38u), air_punch, grab_toss.
 // 52..59 — замахи й реакції: windup_kick, windup_hook, windup_hammer, hit_low, air_hit, getup_rise, dizzy, victory_alt.
-// 60..71 — Wave 2.2 розширені реакції: hit_face_snap, hit_hook_side, hit_gut_fold, hit_uppercut, air_knockback, air_tumble,
-//          grab_collar_hold, grab_dangling_lift, grab_laser_agony, grab_overhead_held, slam_impact_bounce, bounce_recover_knee.
+// 60..74 — Wave 2.2 розширені реакції: hit_face_snap..bounce_recover_knee та фази кидка T02..T05.
+// 75..80 — Wave 2.3 докрутка: block_impact (#75), brake_stop (#76), meteor_dive (#77),
+//          win_orbit (#78), win_meteor (#79), win_storm (#80).
 import { CHARS } from '../sim/data.js';
 import { DETAIL, SPR_OX, SPR_OY } from './pixel.js';
 
 export const STREET_CELL = 288;
 export const STREET_COLS = 10;
-export const STREET_ROWS = 8;
+export const STREET_ROWS = 9;
 export const STREET_STRIDE = STREET_CELL * STREET_COLS;
-export const STREET_POSES = 75;
+export const STREET_POSES = 81;
 const ANCHOR_X = 144;
 const ANCHOR_Y = 272;
+
+// Виміряні реальні координати ударних кінцівок (world units, 1u = 4 px у 288×288, півот [144, 272]).
+// Перевіряється автотестом tests/hancock-limbs.test.js по реальних RGBA-пікселях hancock-street.png.
+export const HK_LIMBS = {
+  28: [28.8, 41.9], // jab (h_p)
+  29: [33.2, 41.3], // big_hook (h_h)
+  30: [17.4, 58.5], // uppercut (h_ch)
+  31: [33.8, 41.1], // front_kick (h_k)
+  32: [35.2,  1.4], // low_sweep (h_ck)
+  33: [30.2, 20.1], // air_kick (h_jk)
+  34: [17.0,  2.0], // ground_slam / drop (h_drop)
+  44: [27.8, 32.8], // ram_tackle (h_ram)
+  45: [26.8, 33.9], // knee_strike (h_k2)
+  46: [26.2, 22.6], // hammer_smash (h_h2)
+  48: [29.8, 41.5], // body_hook (h_p2)
+  49: [28.8, 26.3], // crouch_jab (h_cp)
+  50: [26.8, 30.2], // air_punch (h_jp)
+  51: [28.2, 51.8], // grab_toss (h_toss)
+};
+
+function hkRetreat(id) {
+  return id === 31 || id === 32 || id === 33 ? 4
+    : id === 28 || id === 29 || id === 48 || id === 49 ? 2 : 0;
+}
+
+export function hkLimbPoint(id, f, worldX, gap = Infinity) {
+  const pt = HK_LIMBS[id];
+  if (!pt || !f) return null;
+  const near = Math.max(0, Math.min(1, (44 - gap) / 10));
+  const rx = pt[0] - near * hkRetreat(id);
+  return [worldX + f.face * rx, f.y + pt[1] - 0.5];
+}
+
+export function hkStrikePoint(f, worldX, gap = Infinity) {
+  if (!f || f.st !== 'atk' || !f.mv) return null;
+  const clip = clips[f.mv];
+  if (!clip) return null;
+  return hkLimbPoint(clip[1], f, worldX, gap);
+}
 
 // [замах, контакт, повернення] для всіх 17 прийомів CHARS[1].moves.
 const clips = {
@@ -53,11 +93,12 @@ function attackFrame(f) {
   return sample(recover, f.t - m.su - m.ac, m.rc || 6);
 }
 
-export function streetHancockFrame(f, time, landed = false, variant = 0) {
+export function streetHancockFrame(f, time, landed = false, variant = 0, braking = false) {
   const t = f.t;
   switch (f.st) {
     case 'stand':
       if (landed && t < 5) return 23;
+      if (braking && t < 7) return 76;
       return 12 + (Math.floor(time / 11) % 4);
     case 'walk': {
       // Відступ назад — завжди вертикальний бойовий крок назад (40..43), без «бігу спиною вперед».
@@ -76,8 +117,9 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
       if (t < 13) return (t - 1) % 12;
       return 23;
     case 'block':
-    case 'bstun':
       return f.bc ? 19 : 16;
+    case 'bstun':
+      return f.bc ? 19 : 75;
     case 'crouch':
       return t < 3 ? 17 : 18;
     case 'jump':
@@ -110,7 +152,15 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
     case 'grab_try':
       return t < 6 ? 14 : t < 14 ? 51 : 12;
     case 'grab_att':
-      return t < 10 ? 51 : t < 18 ? 45 : t < 25 ? 53 : t < 33 ? 45 : t < 44 ? 54 : t < 54 ? 46 : 23;
+      // «У небо й головою вниз»: захват (53) -> підсяд (17) -> кидок вгору (51->30) -> чекає 2 с схрестивши руки (35/59) -> реакція на удар (14->12)
+      if (t < 8) return 53;
+      if (t < 14) return 17;
+      if (t < 20) return 51;
+      if (t < 32) return 30;
+      if (t < 96) return 35;
+      if (t < 134) return 59;
+      if (t < 143) return 14;
+      return 12;
     case 'grab_vic':
       // Пофазно синхронізовано з повітряним кидком Супермена (T01..T06)
       if (t < 13) return 66;
@@ -131,9 +181,9 @@ export function streetHancockFrame(f, time, landed = false, variant = 0) {
     case 'win':
       return t < 5 ? 12 : t < 32 ? 59 : 35;
     case 'fin_att':
-      if (variant === 1) return t < 14 ? 23 : t < 48 ? 20 : t < 67 ? 50 : t < 112 ? 34 : 35;
-      if (variant === 2) return t < 20 ? 23 : t < 38 ? 54 : t < 108 ? 47 : 35;
-      return t < 38 ? (Math.floor(t * 0.45) % 12) : t < 46 ? 23 : t < 56 ? 53 : t < 105 ? 30 : 35;
+      if (variant === 1) return t < 14 ? 23 : t < 48 ? 20 : t < 67 ? 77 : t < 112 ? 34 : 79;
+      if (variant === 2) return t < 20 ? 23 : t < 38 ? 54 : t < 108 ? 47 : 80;
+      return t < 38 ? (Math.floor(t * 0.45) % 12) : t < 46 ? 23 : t < 56 ? 53 : t < 105 ? 30 : 78;
     case 'fin_vic':
       return t < 42 ? 58 : t < 62 ? 26 : 56;
     default:
@@ -176,13 +226,13 @@ function recolorStreetP2(buf) {
   }
 }
 
-export function drawStreetHancock(buf, atlas, f, pose, time, alt, gap = Infinity, landed = false, frame, variant = 0) {
-  const id = frame ?? streetHancockFrame(f, time, landed, variant);
+export function drawStreetHancock(buf, atlas, f, pose, time, alt, gap = Infinity, landed = false, frame, variant = 0, braking = false) {
+  const id = frame ?? streetHancockFrame(f, time, landed, variant, braking);
   const src = Math.floor(id / STREET_COLS) * STREET_CELL * STREET_STRIDE + (id % STREET_COLS) * STREET_CELL;
   const dst = new Uint32Array(buf.d.buffer);
   // На близькій дистанції злегка прибираємо глибокі випади назад, щоб кінцівки не проходили крізь суперника.
   const near = Math.max(0, Math.min(1, (44 - gap) / 10));
-  const retreat = id === 31 || id === 32 || id === 33 ? 4 : id === 28 || id === 29 || id === 48 || id === 49 ? 2 : 0;
+  const retreat = hkRetreat(id);
   // 1:1 піксель-у-піксель без дробового апскейлу й без обертання стрибка (прямий стрибок).
   const dx = SPR_OX - Math.round(near * retreat * DETAIL) - ANCHOR_X;
   const dy = SPR_OY + 2 - ANCHOR_Y;

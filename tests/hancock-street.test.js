@@ -45,7 +45,7 @@ test('Хенкок 4 V2 не змінює симуляцію бою, комбо 
   assert.equal(b.sel[b.win].c, slotIndex);
 });
 
-test('Атлас Хенкока 4 V2 існує (2880×2304 PNG), покриває всі 75 поз (включно з 12 реакціями + T02..T05 кидка), бойовий крок, 12f спринт, прямий стрибок і P2-реколор', () => {
+test('Атлас Хенкока 4 V2 існує (2880×2592 PNG), покриває всі 81 позу (включно з реакціями, T02..T05 і Wave 2 #75..#80), бойовий крок, 12f спринт, прямий стрибок і P2-реколор', () => {
   const pngPath = new URL('../public/sprites/hancock-street.png', import.meta.url);
   const raw = fs.readFileSync(pngPath);
   assert.equal(raw.readUInt32BE(16), STREET_CELL * STREET_COLS);
@@ -81,15 +81,23 @@ test('Атлас Хенкока 4 V2 існує (2880×2304 PNG), покрива
     if (m.untilLand) for (let rt = 0; rt < m.rc; rt++) sample({ st: 'atk', mv, t: 50, rt });
   }
 
-  for (const st of ['stand', 'dash', 'crouch', 'block', 'jump', 'hit', 'air_hit', 'down', 'getup', 'dizzy', 'grab_vic', 'win', 'fin_att', 'fin_vic']) {
+  for (const st of ['stand', 'dash', 'crouch', 'block', 'bstun', 'jump', 'hit', 'air_hit', 'down', 'getup', 'dizzy', 'grab_vic', 'win', 'fin_att', 'fin_vic']) {
     for (let t = 0; t < 165; t++) {
       for (const d of [-1, 1]) {
         sample({ st, t, dd: d, vx: d, vy: d * 4.5, bc: d < 0, lowHit: d < 0, stun: 8, cHits: t % 3, y: d < 0 ? (t % 2 ? 10 : 24) : 28 }, t, st === 'stand' && t < 3);
       }
     }
   }
+  // Wave 2: #75 block_impact, #76 brake_stop, #77 meteor_dive, #78 win_orbit, #79 win_meteor, #80 win_storm
+  assert.equal(streetHancockFrame({ ch: 1, st: 'bstun', t: 2, bc: false, face: 1, rt: -1 }, 2), 75);
+  assert.equal(streetHancockFrame({ ch: 1, st: 'stand', t: 2, face: 1, rt: -1 }, 2, false, 0, true), 76);
+  assert.equal(streetHancockFrame({ ch: 1, st: 'fin_att', t: 55, face: 1, rt: -1 }, 55, false, 1), 77);
+  assert.equal(streetHancockFrame({ ch: 1, st: 'fin_att', t: 120, face: 1, rt: -1 }, 120, false, 0), 78);
+  assert.equal(streetHancockFrame({ ch: 1, st: 'fin_att', t: 120, face: 1, rt: -1 }, 120, false, 1), 79);
+  assert.equal(streetHancockFrame({ ch: 1, st: 'fin_att', t: 120, face: 1, rt: -1 }, 120, false, 2), 80);
+  used.add(76); used.add(77); used.add(78); used.add(79); used.add(80);
   // Резерв #69 (стара поза над головою) замінений на нову дугу кидка #67/#72/#73/#74
-  assert.ok(used.size >= STREET_POSES - 1, `Очікувалось щонайменше 74 використаних поз (резерв #69), отримано ${used.size}`);
+  assert.ok(used.size >= STREET_POSES - 1, `Очікувалось щонайменше ${STREET_POSES - 1} використаних поз (резерв #69), отримано ${used.size}`);
 
   // Перевірка 1:1 рендеру без перекручування стрибка (pose.rot=180 не змінює пікселі!)
   const dummyAtlas = new Uint32Array(STREET_CELL * STREET_COLS * STREET_CELL * STREET_ROWS);
