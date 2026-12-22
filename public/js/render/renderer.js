@@ -11,7 +11,7 @@ import { drawStreetHancock, loadStreetHancock, hkStrikePoint } from './hancock-s
 import { drawSuperman2025, loadSuperman2025, sm25StrikePoint, sm25LimbPoint, SM25_EYES } from './superman-2025-atlas.js';
 import { loadAllIdleRigs, drawLbsIdleRig, LBS_IDLE_CELL, LBS_IDLE_ANCHOR_X, LBS_IDLE_ANCHOR_Y } from './lbs-idle-configs.js';
 import { drawHdFighter } from './hd-atlas.js';
-import { loadSupergirl2026, supergirl2026Frame } from './supergirl-2026-atlas.js';
+import { loadSupergirl2026, supergirl2026Frame, SG26_EYES, SG26_MOUTH, sg26StrikePoint } from './supergirl-2026-atlas.js';
 import { loadMaryEmbrey, maryEmbreyFrame } from './mary-embrey-atlas.js';
 
 const SCALE = 6;
@@ -70,14 +70,21 @@ function fighterVisualTransform(atlasId, f, vic, worldX, prevSt, brakeTicks = 0)
       visLift = Math.min(18, (dy - 10) * 0.52);
     }
   }
+  // 2d) У «Криптоніанській каруселі» (захват Супергьорл) жертва злегка відхиляється у повітрі й перекидається, а не стоїть стовпом на спині
+  if (f.st === 'grab_vic' && vic && vic.ch === 2 && vic.st === 'grab_att' && vic.t >= 18 && vic.t <= 48) {
+    const p = (vic.t - 18) / 30;
+    rot = -f.face * (0.48 + p * 0.95);
+    visLift += 6 + Math.sin(p * Math.PI) * 8;
+  }
   // 2) Віддача та легке просідання в блоці під ударом (bstun); для #67 і Хенкока зміщуємо корпус трохи назад
   if (f.st === 'bstun') {
     const k = Math.max(0, Math.min(1, f.stun / 12));
     const isSmBlock = atlasId === 'superman-2025' && !f.bc;
     const isHkBlock = atlasId === 'hancock-street' && !f.bc;
-    recoilX = -f.face * (isSmBlock ? 3.8 : isHkBlock ? 3.5 : 2.4) * k;
-    sx = 1 + (isSmBlock || isHkBlock ? 0.04 : 0.03) * k;
-    sy = 1 - (isSmBlock || isHkBlock ? 0.05 : 0.04) * k;
+    const isSgBlock = atlasId === 'supergirl-2026' && !f.bc;
+    recoilX = -f.face * (isSmBlock ? 3.8 : isHkBlock ? 3.5 : isSgBlock ? 3.2 : 2.4) * k;
+    sx = 1 + (isSmBlock || isHkBlock || isSgBlock ? 0.04 : 0.03) * k;
+    sy = 1 - (isSmBlock || isHkBlock || isSgBlock ? 0.05 : 0.04) * k;
   }
   // 2b) Жертва 2-секундного захвату Хенкока летить СТРОГО ВЕРТИКАЛЬНО у позі #27 (SM/SG/MR) / #70 (HK):
   // - при підйомі (t = 15..118) — головою ДОГОРИ (+face * PI/2),
@@ -442,6 +449,17 @@ export class Renderer {
             const lp = transformFighterPoint(rawLp, atk, pos[atk.i], xform);
             if (lp) e = { ...e, x: lp[0], y: lp[1] };
           }
+        } else if (atk && atkAtlas === 'supergirl-2026') {
+          const xform = fighterVisualTransform(atkAtlas, atk, vic, pos[atk.i], this.previous[atk.i], this.walkTrack?.[atk.i]?.brake || 0);
+          if (atk.st === 'grab_att' && vic) {
+            e = { ...e, x: pos[vic.i], y: Math.max(10, vic.y + 24) };
+          } else if (atk.st === 'ultra_att' && vic) {
+            e = { ...e, x: pos[vic.i], y: Math.max(14, vic.y + 28) };
+          } else {
+            const rawLp = sg26StrikePoint(atk, pos[atk.i], gap);
+            const lp = transformFighterPoint(rawLp, atk, pos[atk.i], xform);
+            if (lp) e = { ...e, x: lp[0], y: lp[1] };
+          }
         }
         // Для блоку Супермена #67 і Хенкока ставимо щит-дугу й іскри на межі передпліч
         if (event.e === 'block' && !isLaserHit && vic && (vicAtlas === 'superman-2025' || vicAtlas === 'hancock-street') && !vic.bc) {
@@ -641,6 +659,10 @@ export class Renderer {
           if (f.ch === 1 && f.st === 'ultra_att' && op) {
             this.pendingHdFx.push({ kind: 'hd_bolt_arc', x0: f.x + f.face * 4, y0: f.y + 42, x1: op.x, y1: op.y + 28, col: '#8ee6ff', seed: this.time, t: 0, dur: 16 });
             this.pendingHdFx.push({ kind: 'shockwave', x: op.x, y: op.y + 26, t: 0, dur: 14, col: '#b8f2ff', r: 30 });
+          } else if (f.ch === 2 && f.st === 'atk' && f.mv === 'sg_cross') {
+            // Гладкий криптоніанський слід швидкості для «Космічного крос-апу» замість синьої зигзаг-блискавки з неба!
+            this.pendingHdFx.push({ kind: 'hd_warp_streak', x: f.x, y: f.y + 26, dir: f.face, t: 0, dur: 14 });
+            this.pendingHdFx.push({ kind: 'shockwave', x: f.x, y: f.y + 26, t: 0, dur: 12, col: '#ffe27a', r: 28 });
           } else {
             this.pendingHdFx.push({ kind: 'shockwave', x: f.x, y: Math.max(2, f.y + 16), t: 0, dur: 14, col: '#9ee8ff', r: 28 });
             this.pendingHdFx.push({ kind: 'hd_bolt_arc', x0: f.x, y0: f.y + 92, x1: f.x, y1: f.y + 26, col: '#9ee8ff', seed: this.time, t: 0, dur: 12 });
@@ -1182,6 +1204,157 @@ export class Renderer {
       c.strokeStyle = `rgba(145, 224, 255, ${(0.52 * env).toFixed(2)})`;
       c.lineWidth = Math.max(1, 3 * env);
       c.beginPath(); c.ellipse(wx, by, r * 0.72, r * 0.14, 0, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    } else if (fx.kind === 'hd_wind_funnel') {
+      // Гладкий HD-вихор / воронка «Ураганного подиху» та фаталіті «Ураган і зріз» (без піксельного storm_vortex!)
+      const dir = fx.dir || 1;
+      const sc = fx.scale || 1;
+      const age = fx.age ?? fx.t ?? 0;
+      const env = fx.dur > 1 ? Math.max(0, 1 - p * 0.85) : 1;
+      c.save();
+      c.translate(wx, wy);
+      c.scale(dir, 1);
+      c.globalAlpha = env;
+      const h = (fx.h || 110) * sc;
+      const wTop = (fx.wTop || 46) * sc;
+      const wBot = (fx.wBot || 14) * sc;
+      const grad = c.createLinearGradient(0, -h, 0, 6);
+      grad.addColorStop(0, 'rgba(182, 238, 255, 0)');
+      grad.addColorStop(0.22, 'rgba(182, 238, 255, 0.28)');
+      grad.addColorStop(0.65, 'rgba(120, 208, 250, 0.22)');
+      grad.addColorStop(1, 'rgba(225, 248, 255, 0.08)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.moveTo(-wBot, 4);
+      c.quadraticCurveTo(-wTop * 0.65, -h * 0.5, -wTop, -h);
+      c.lineTo(wTop, -h);
+      c.quadraticCurveTo(wTop * 0.65, -h * 0.5, wBot, 4);
+      c.closePath();
+      c.fill();
+      c.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const u = (i / 6 + age * 0.045) % 1;
+        const ry = 2 - u * h;
+        const rx = wBot + Math.pow(u, 1.15) * (wTop - wBot) * 1.1;
+        const sway = Math.sin(age * 0.28 + i * 1.4) * (5 + u * 10) * sc;
+        c.strokeStyle = i % 2 ? 'rgba(235, 250, 255, 0.78)' : 'rgba(128, 218, 255, 0.58)';
+        c.lineWidth = (2.2 + u * 1.8) * Math.min(1.4, sc);
+        c.beginPath();
+        c.ellipse(sway, ry, rx, Math.max(4, rx * 0.26), -0.06, Math.PI * 0.06, Math.PI * 0.94);
+        c.stroke();
+        c.strokeStyle = 'rgba(220, 246, 255, 0.26)';
+        c.beginPath();
+        c.ellipse(sway, ry, rx, Math.max(4, rx * 0.26), -0.06, Math.PI * 1.12, Math.PI * 1.88);
+        c.stroke();
+      }
+      if (fx.baseGlow !== false) {
+        c.strokeStyle = 'rgba(220, 246, 255, 0.52)';
+        c.lineWidth = 2.4 * Math.min(1.4, sc);
+        c.beginPath();
+        c.ellipse(0, 4, wBot * 1.9, Math.max(5, wBot * 0.45), 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.restore();
+    } else if (fx.kind === 'hd_plasma_burst') {
+      // Гладкий криптоніанський плазмовий вибух (заміна піксельного plasma_blast у fin0!)
+      const env = Math.max(0, 1 - p);
+      const rad = 44 + p * 185;
+      c.save();
+      const gd = c.createRadialGradient(wx, wy, 4, wx, wy, rad);
+      gd.addColorStop(0, `rgba(255, 255, 242, ${(0.95 * env).toFixed(2)})`);
+      gd.addColorStop(0.28, `rgba(255, 212, 92, ${(0.82 * env).toFixed(2)})`);
+      gd.addColorStop(0.58, `rgba(116, 224, 255, ${(0.52 * env).toFixed(2)})`);
+      gd.addColorStop(1, 'rgba(64, 150, 255, 0)');
+      c.fillStyle = gd;
+      c.beginPath(); c.arc(wx, wy, rad, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = `rgba(255, 242, 178, ${(0.76 * env).toFixed(2)})`;
+      c.lineWidth = Math.max(1.5, 5.5 * env);
+      c.beginPath(); c.ellipse(wx, wy, rad * 1.18, rad * 0.28, 0.14, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = `rgba(148, 234, 255, ${(0.68 * env).toFixed(2)})`;
+      c.lineWidth = Math.max(1.2, 4.0 * env);
+      c.beginPath(); c.arc(wx, wy, rad * 0.88, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    } else if (fx.kind === 'hd_supernova_blast') {
+      // Гладкий вибух «Наднової спалаху» (заміна піксельного big_explosion у fin1 Супергьорл!)
+      const env = Math.max(0, 1 - p);
+      const rad = 60 + p * 235;
+      const by = gy * S4 + 6;
+      c.save();
+      const gd = c.createRadialGradient(wx, by - rad * 0.28, 10, wx, by - rad * 0.18, rad);
+      gd.addColorStop(0, `rgba(255, 255, 244, ${(0.98 * env).toFixed(2)})`);
+      gd.addColorStop(0.28, `rgba(255, 224, 88, ${(0.88 * env).toFixed(2)})`);
+      gd.addColorStop(0.62, `rgba(255, 118, 34, ${(0.48 * env).toFixed(2)})`);
+      gd.addColorStop(1, 'rgba(200, 48, 18, 0)');
+      c.fillStyle = gd;
+      c.beginPath(); c.ellipse(wx, by - 4, rad * 1.16, rad * 0.82, 0, Math.PI, 0, false); c.closePath(); c.fill();
+      c.strokeStyle = `rgba(255, 244, 178, ${(0.82 * env).toFixed(2)})`;
+      c.lineWidth = Math.max(2, 7.5 * env);
+      c.beginPath(); c.ellipse(wx, by, rad * 1.32, rad * 0.26, 0, 0, Math.PI * 2); c.stroke();
+      for (let i = 0; i < 12; i++) {
+        const ang = -Math.PI + (i / 11) * Math.PI;
+        const len = rad * (0.68 + (i % 3) * 0.24);
+        c.strokeStyle = `rgba(255, 240, 165, ${(0.62 * env).toFixed(2)})`;
+        c.lineWidth = (3.4 - (i % 2) * 1.2) * env;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(wx + Math.cos(ang) * rad * 0.16, by - 22 + Math.sin(ang) * rad * 0.16);
+        c.lineTo(wx + Math.cos(ang) * len, by - 22 + Math.sin(ang) * len * 0.72);
+        c.stroke();
+      }
+      c.restore();
+    } else if (fx.kind === 'hd_solar_flare') {
+      // Радіальний «Сонячний спалах» від грудей і піднятих рук (#48) для sg_flare та Ультра «Сонячна буря»!
+      const env = Math.max(0, 1 - p);
+      const rad = (fx.r || 135) * (0.45 + p * 0.88);
+      c.save();
+      const gd = c.createRadialGradient(wx, wy, 4, wx, wy, rad);
+      gd.addColorStop(0, `rgba(255, 255, 240, ${(0.92 * env).toFixed(2)})`);
+      gd.addColorStop(0.32, `rgba(255, 218, 86, ${(0.68 * env).toFixed(2)})`);
+      gd.addColorStop(0.68, `rgba(255, 138, 42, ${(0.28 * env).toFixed(2)})`);
+      gd.addColorStop(1, 'rgba(255, 108, 28, 0)');
+      c.fillStyle = gd;
+      c.beginPath(); c.arc(wx, wy, rad, 0, Math.PI * 2); c.fill();
+      c.lineCap = 'round';
+      const rays = fx.rays || 10;
+      for (let i = 0; i < rays; i++) {
+        const ang = (i / rays) * Math.PI * 2 + (fx.seed || 0) * 0.3 + p * 0.4;
+        const r0 = rad * 0.18, r1 = rad * (i % 2 ? 0.92 : 1.18);
+        c.strokeStyle = i % 2 ? `rgba(255, 246, 198, ${(0.72 * env).toFixed(2)})` : `rgba(255, 206, 78, ${(0.58 * env).toFixed(2)})`;
+        c.lineWidth = Math.max(1.5, (i % 2 ? 4.2 : 6.0) * env);
+        c.beginPath();
+        c.moveTo(wx + Math.cos(ang) * r0, wy + Math.sin(ang) * r0);
+        c.lineTo(wx + Math.cos(ang) * r1, wy + Math.sin(ang) * r1);
+        c.stroke();
+      }
+      c.strokeStyle = `rgba(255, 238, 152, ${(0.74 * env).toFixed(2)})`;
+      c.lineWidth = Math.max(1.5, 4.5 * env);
+      c.beginPath(); c.arc(wx, wy, rad * 0.72, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    } else if (fx.kind === 'hd_warp_streak') {
+      // Гладкий криптоніанський дуговий шлейф швидкості (заміна блискавки з неба у sg_cross!)
+      const env = Math.max(0, 1 - p);
+      const dir = fx.dir || 1;
+      c.save();
+      c.translate(wx, wy);
+      c.scale(dir, 1);
+      c.lineCap = 'round';
+      const wg = c.createLinearGradient(-150, 0, 28, 0);
+      wg.addColorStop(0, 'rgba(255, 212, 92, 0)');
+      wg.addColorStop(0.55, `rgba(118, 224, 255, ${(0.62 * env).toFixed(2)})`);
+      wg.addColorStop(1, `rgba(255, 246, 206, ${(0.90 * env).toFixed(2)})`);
+      c.strokeStyle = wg;
+      for (const [oy, lw] of [[-46, 4.8], [-12, 6.2], [22, 4.4]]) {
+        c.lineWidth = Math.max(1, lw * env);
+        c.beginPath();
+        c.moveTo(-150 + p * 30, oy * 1.15);
+        c.quadraticCurveTo(-55, oy * 0.45, 24, oy * 0.15);
+        c.stroke();
+      }
+      const cg = c.createRadialGradient(0, 0, 2, 0, 0, 58);
+      cg.addColorStop(0, `rgba(255, 252, 224, ${(0.72 * env).toFixed(2)})`);
+      cg.addColorStop(1, 'rgba(110, 220, 255, 0)');
+      c.fillStyle = cg;
+      c.beginPath(); c.arc(0, 0, 58, 0, Math.PI * 2); c.fill();
       c.restore();
     } else if (fx.kind === 'hd_quake_spike') {
       // HD сейсмічна хвиля: рвані багатогранні бетонні плити й клуби пилу для «Розлому» (h_bolt)
@@ -2110,10 +2283,13 @@ export class Renderer {
       const opLaser = (op.st === 'atk' && op.mv === 'z_spear' && op.t >= (op.ex ? 8 : 12) && op.t < 24)
         || (op.ch === 0 && op.st === 'grab_att' && op.t >= 29 && op.t <= 38)
         || (op.ch === 0 && op.st === 'ultra_att' && op.t >= 22 && op.t <= 42)
-        || (S.ph === 'finisher' && !S.fin.done && S.fin.by === op.i && op.ch === 0 && S.fin.variant === 0 && S.fin.t >= 55 && S.fin.t < 136);
+        || (op.ch === 2 && op.st === 'atk' && op.mv === 'sg_beam' && op.t >= 8 && op.t < 16)
+        || (S.ph === 'finisher' && !S.fin.done && S.fin.by === op.i && op.ch === 0 && S.fin.variant === 0 && S.fin.t >= 55 && S.fin.t < 136)
+        || (S.ph === 'finisher' && !S.fin.done && S.fin.by === op.i && op.ch === 2 && ((S.fin.variant === 0 && S.fin.t >= 42 && S.fin.t < 118) || (S.fin.variant === 2 && S.fin.t >= 64 && S.fin.t < 108)));
       const selfLaser = (f.st === 'atk' && f.mv === 'z_spear' && f.t >= (f.ex ? 8 : 12) && f.t < 24)
         || (f.ch === 0 && f.st === 'grab_att' && f.t >= 26 && f.t <= 38)
-        || (f.ch === 0 && f.st === 'ultra_att' && f.t >= 22 && f.t <= 42);
+        || (f.ch === 0 && f.st === 'ultra_att' && f.t >= 22 && f.t <= 42)
+        || (f.ch === 2 && f.st === 'atk' && f.mv === 'sg_beam' && f.t >= 8 && f.t < 16);
       const opFrost = (op.st === 'atk' && op.mv === 'z_frost' && op.t >= (op.ex ? 12 : 16) && op.t < 28)
         || (S.ph === 'finisher' && !S.fin.done && S.fin.by === op.i && op.ch === 0 && S.fin.variant === 1 && S.fin.t >= 38 && S.fin.t < 96);
       const sunFin = S.ph === 'finisher' && !S.fin.done && S.F[S.fin.by]?.ch === 0 && S.fin.variant === 2 && S.fin.t >= 40 && S.fin.t < 112;
@@ -2133,11 +2309,29 @@ export class Renderer {
     }
     let hdPost = post ? { ...post } : null;
     if (f.stop > 0 && (f.st === 'hit' || f.st === 'air_hit' || f.st === 'dizzy') && f.stop % 2) hdPost = { ...(hdPost || {}), tint: hdPost?.tint || [[255, 244, 212], 0.24] };
-    if (f.st === 'atk' && f.ex && this.time % 4 < 2) hdPost = { ...(hdPost || {}), tint: [[255, 224, 92], 0.34] };
-    if (f.st === 'drive') hdPost = { ...(hdPost || {}), tint: [f.i ? [255, 42, 122] : [0, 229, 255], this.time % 4 < 2 ? 0.44 : 0.24] };
-    if (f.st === 'ultra_try' || f.st === 'ultra_att') hdPost = { ...(hdPost || {}), tint: [[255, 232, 140], this.time % 4 < 2 ? 0.38 : 0.18] };
-    if (f.st === 'atk' && f.mv === 'm_parry' && f.t >= 3 && f.t <= 23 && this.time % 3 < 2) hdPost = { ...(hdPost || {}), tint: [[255, 224, 110], 0.34] };
-    if (f.st === 'atk' && f.armorUsed === false && CHARS[f.ch].moves[f.mv].armor && f.t >= CHARS[f.ch].moves[f.mv].armor[0] && f.t < CHARS[f.ch].moves[f.mv].armor[1] && this.time % 4 < 2) hdPost = { ...(hdPost || {}), tint: [[143, 244, 255], 0.35] };
+    if (atlasId === 'supergirl-2026') {
+      // Західне контрове світло на даху + контурні HD-аури (без плаского миготіння tint!)
+      if (S.arena === 0 && !f.ex && f.st !== 'drive' && f.st !== 'ultra_att' && !fin) {
+        this.pendingHdBackFx.push({ kind: 'aura', x: worldX - f.face * 4, y: f.y + 34, ry: 96, inner: 'rgba(255, 206, 128, 0.14)', mid: 'rgba(255, 168, 92, 0.06)', ring: 'rgba(255, 210, 140, 0)', t: 0, dur: 1 });
+      }
+      if (f.st === 'atk' && f.ex) {
+        this.pendingHdBackFx.push({ kind: 'aura', x: worldX, y: f.y + 30, rx: 78, ry: 128, inner: 'rgba(255, 224, 92, 0.36)', mid: 'rgba(255, 190, 48, 0.14)', ring: 'rgba(255, 232, 128, 0.52)', t: 0, dur: 1 });
+      } else if (f.st === 'drive') {
+        const isP2 = !!f.i;
+        this.pendingHdBackFx.push({ kind: 'aura', x: worldX, y: f.y + 30, rx: 84, ry: 130, inner: isP2 ? 'rgba(255, 42, 122, 0.32)' : 'rgba(0, 229, 255, 0.32)', mid: isP2 ? 'rgba(255, 42, 122, 0.12)' : 'rgba(0, 229, 255, 0.12)', ring: isP2 ? 'rgba(255, 90, 150, 0.5)' : 'rgba(110, 240, 255, 0.5)', t: 0, dur: 1 });
+      } else if (f.st === 'ultra_try' || f.st === 'ultra_att') {
+        this.pendingHdBackFx.push({ kind: 'aura', x: worldX, y: f.y + 34, rx: 98, ry: 148, inner: 'rgba(255, 224, 96, 0.48)', mid: 'rgba(255, 140, 48, 0.20)', ring: 'rgba(255, 240, 152, 0.64)', t: 0, dur: 1 });
+        if (f.st === 'ultra_att' && f.t >= 18 && f.t <= 48 && f.t % 4 === 0) {
+          this.pendingHdFx.push({ kind: 'hd_solar_flare', x: worldX, y: f.y + 36, r: 165, rays: 12, seed: f.t, t: 0, dur: 12 });
+        }
+      }
+    } else {
+      if (f.st === 'atk' && f.ex && this.time % 4 < 2) hdPost = { ...(hdPost || {}), tint: [[255, 224, 92], 0.34] };
+      if (f.st === 'drive') hdPost = { ...(hdPost || {}), tint: [f.i ? [255, 42, 122] : [0, 229, 255], this.time % 4 < 2 ? 0.44 : 0.24] };
+      if (f.st === 'ultra_try' || f.st === 'ultra_att') hdPost = { ...(hdPost || {}), tint: [[255, 232, 140], this.time % 4 < 2 ? 0.38 : 0.18] };
+      if (f.st === 'atk' && f.mv === 'm_parry' && f.t >= 3 && f.t <= 23 && this.time % 3 < 2) hdPost = { ...(hdPost || {}), tint: [[255, 224, 110], 0.34] };
+      if (f.st === 'atk' && f.armorUsed === false && CHARS[f.ch].moves[f.mv].armor && f.t >= CHARS[f.ch].moves[f.mv].armor[0] && f.t < CHARS[f.ch].moves[f.mv].armor[1] && this.time % 4 < 2) hdPost = { ...(hdPost || {}), tint: [[143, 244, 255], 0.35] };
+    }
 
     const frame = fin?.pose[f.i];
     const x = worldX - cam + (frame?.ox || 0);
@@ -2149,7 +2343,7 @@ export class Renderer {
       && f.st === 'stand'
       && !fin
       && !(prevSt?.landed && f.t < 5)
-      && !((atlasId === 'superman-2025' || atlasId === 'hancock-street') && smBrake > 4 && f.t < 7)
+      && !((atlasId === 'superman-2025' || atlasId === 'hancock-street' || atlasId === 'supergirl-2026') && smBrake > 4 && f.t < 7)
       && !hdPost?.sil
       && !(hdPost?.dissolve > 0);
     const hkGrabFlight = f.st === 'grab_vic' && op && op.ch === 1 && op.st === 'grab_att' && op.t >= 15 && op.t <= 135;
@@ -2173,8 +2367,9 @@ export class Renderer {
         post: hdPost,
       });
     } else if (hdActive) {
+      const braking = f.st === 'stand' && smBrake > 4;
       const id = hkGrabFrame ?? frame?.atlasFrame ?? (atlasId === 'supergirl-2026'
-        ? supergirl2026Frame(f, sp.clothTick, this.previous[f.i]?.landed, S.fin?.variant || 0)
+        ? supergirl2026Frame(f, sp.clothTick, this.previous[f.i]?.landed, S.fin?.variant || 0, braking)
         : maryEmbreyFrame(f, sp.clothTick, this.previous[f.i]?.landed, S.fin?.variant || 0));
       const { rot: hdRot, visLift: hdLift, recoilX: hdRecoil } = fighterVisualTransform(atlasId, f, S.F[1 - f.i], worldX, prevSt, smBrake);
       this.pendingDrawFighters.push({
@@ -2373,12 +2568,8 @@ export class Renderer {
       this.heat(g, startX, startY, x + d * 7, y, 1);
       g.fillStyle = '#fff9da'; g.fillRect(x + d * 5 - 1, y - 3, 2, 6);
     } else if (p.k === 'wind') {
-      const y = gy - p.y, fi = Math.floor(p.t * 0.5) % 15;
-      if (!this.drawVfxSprite(g, 'storm_vortex', fi, x, gy - p.y + 18, d, 0.42)) {
-        this.ring(g, x, y, 8 + (p.t % 4), 1.4);
-      }
-      g.fillStyle = '#b8f3ff'; g.fillRect(x + d * 6, y - 6, d * 5, 2);
-      g.fillStyle = '#ffffff'; g.fillRect(x + d * 3, y + 3, d * 7, 1.5);
+      // Гладкий HD-вихор «Ураганного подиху» замість піксельних конфеті storm_vortex!
+      this.pendingHdFx.push({ kind: 'hd_wind_funnel', x: p.x, y: p.y - 20, dir: d, scale: 0.72, h: 102, wTop: 44, wBot: 13, age: p.t, t: 0, dur: 1 });
     } else if (p.k === 'pull') {
       const y = gy - p.y, fi = Math.floor(p.t * 0.5) % 9;
       if (!this.drawVfxSprite(g, 'thunderclap', fi, x, y + 14, -d, 0.42)) {
@@ -2450,6 +2641,12 @@ export class Renderer {
             const vic = S.F[1 - f.i];
             const xf = fighterVisualTransform('superman-2025', f, vic, pos[f.i], this.previous[f.i], 0);
             transientHdFx.push({ kind: 'mach_cone', x: pos[f.i] + f.face * 8, y: f.y + 34 + xf.visLift, dir: f.face, ang: xf.rot, ex: !!f.ex, seed: age, t: 0, dur: 1 });
+          } else if (m.a === 'hover') {
+            // Антигравітаційні кільця під чоботами (замість ліній поперек спідниці!)
+            transientHdFx.push({ kind: 'hd_drop_telegraph', x: pos[f.i], y: Math.max(0, f.y - 4), r: 18, shrink: 0.72 + (age % 6) * 0.06, col: 'rgba(182, 234, 255, 0.65)', t: 0, dur: 1 });
+            if (age % 3 === 0) this.dust(pos[f.i], 1);
+          } else if (m.a === 'crossup') {
+            transientHdFx.push({ kind: 'hd_warp_streak', x: pos[f.i], y: f.y + 28, dir: f.face, t: 0, dur: 1 });
           } else {
             // Гладкий HD конус тиску замість піксельних 3 силуетів haste_trail!
             transientHdFx.push({
@@ -2465,19 +2662,37 @@ export class Renderer {
           if (m.a === 'crossup' && age === 0) this.pendingHdFx.push({ kind: 'shockwave', x: pos[f.i], y: f.y + 30, t: 0, dur: 12, col: '#ffe27a', r: 24 });
           break;
         case 'burst': case 'flare':
-          if (m.a === 'flare' && age === 0) this.pendingHdFx.push({ kind: 'shockwave', x: pos[f.i], y: f.y + 24, t: 0, dur: 16, col: '#ffe27a', r: 46 });
-          if (age === 0) this.pendingHdFx.push({ kind: 'hd_quake_burst', x: pos[f.i], y: 0, r: 54, col: m.a === 'flare' ? 'rgba(255, 224, 112, 0.90)' : 'rgba(155, 228, 255, 0.90)', t: 0, dur: 16 });
-          if (age % 2 === 0) this.spark(pos[f.i] + (age % 4 ? 16 : -16), 8, m.a === 'flare' ? '#ffe89c' : '#a8ecff', 2.8, 10);
+          if (m.a === 'flare') {
+            // Радіальний «Сонячний спалах» від грудей і піднятих рук (#48) замість овалів на колінах!
+            if (age === 0) this.pendingHdFx.push({ kind: 'hd_solar_flare', x: pos[f.i], y: f.y + 34, r: 175, rays: 12, seed: 1, t: 0, dur: 18 });
+            if (age % 2 === 0) this.spark(pos[f.i] + (age % 4 ? 14 : -14), f.y + 28, '#ffe89c', 2.8, 10);
+          } else {
+            if (age === 0) this.pendingHdFx.push({ kind: 'hd_quake_burst', x: pos[f.i], y: 0, r: 54, col: 'rgba(155, 228, 255, 0.90)', t: 0, dur: 16 });
+            if (age % 2 === 0) this.spark(pos[f.i] + (age % 4 ? 16 : -16), 8, '#a8ecff', 2.8, 10);
+          }
           break;
         case 'airbeam': {
-          const sx = x + f.face * 4, sy = y - 47;
-          const tx = sx + f.face * 44, ty = gy - 2;
-          this.heat(g, sx, sy, tx, ty, 1.15);
-          if (age % 2 === 0) this.spark(pos[f.i] + f.face * 44, 2, '#ff6868', 2.4, 8);
+          // Гладкий подвійний HD-лазер строго з зіниць SG26_EYES[44] (замість сходинкового this.heat із грудей!)
+          const eyes = f.ch === 2 ? SG26_EYES[44] : { xL: 2.0, xR: 3.8, y: 48.0 };
+          const sx = pos[f.i] - cam;
+          const sy = gy - f.y;
+          const op = S.F[1 - f.i];
+          const hitOp = op && Math.abs(op.x - pos[f.i]) < 110 && Math.sign(op.x - pos[f.i]) === f.face;
+          const tx = hitOp ? (op.x - cam) : (sx + f.face * 56);
+          const ty = hitOp ? (gy - op.y - 30) : (gy - 1);
+          this.pendingHdBeams.push({
+            xL: sx + f.face * eyes.xL, yL: sy - eyes.y,
+            xR: sx + f.face * eyes.xR, yR: sy - eyes.y,
+            tx, ty, fade: 1, pulse: 1.05, hit: true, t: age,
+          });
+          if (age % 2 === 0) this.spark(hitOp ? op.x : pos[f.i] + f.face * 56, hitOp ? op.y + 30 : 2, '#ff6868', 2.4, 8);
           break;
         }
         case 'wind':
-          if (age === 0) this.spawnVfx('storm_vortex', pos[f.i] + f.face * 12, f.y + 26, f.face, 0.48, 8);
+          if (age === 0) {
+            const mp = f.ch === 2 ? SG26_MOUTH[45] : { x: 6, y: 44 };
+            this.pendingHdFx.push({ kind: 'hd_wind_funnel', x: pos[f.i] + f.face * (mp.x + 12), y: f.y + mp.y - 18, dir: f.face, scale: 0.62, h: 82, wTop: 34, wBot: 10, age: 0, t: 0, dur: 14 });
+          }
           break;
         case 'wall':
           if (age === 0) this.pendingHdFx.push({ kind: 'shockwave', x: pos[f.i] + f.face * 14, y: 0, t: 0, dur: 14, col: '#f4dcc0', r: 28 });
@@ -2547,6 +2762,7 @@ export class Renderer {
         : 0;
       const finalAtlasFrame = a.ch === 0 ? (61 + (S.fin.variant || 0))
         : a.ch === 1 ? ([78, 79, 80][S.fin.variant || 0] ?? 78)
+        : a.ch === 2 ? ([62, 63, 64][S.fin.variant || 0] ?? 62)
         : 35;
       st.pose[w] = { pose: (a.ch === 1 || a.ch === 3) ? Z.stormWin : Z.sun, ox: finalOx, atlasFrame: finalAtlasFrame };
       if (a.ch === 0) {
@@ -2635,6 +2851,37 @@ export class Renderer {
             stG.addColorStop(0.55, 'rgba(72, 148, 218, 0.30)');
             stG.addColorStop(1, 'rgba(40, 90, 160, 0)');
             c.fillStyle = stG; c.beginPath(); c.ellipse(dx, dy, 138, 28, 0, 0, Math.PI * 2); c.fill();
+          }
+          c.restore();
+        };
+      } else if (a.ch === 2) {
+        // Aftermath для ВСІХ 3 фаталіті Супергьорл 2026
+        const v = S.fin.variant || 0;
+        st.hd = (c, cam) => {
+          const S4 = 4;
+          const dx = (d.x - cam) * S4, dy = gy * S4;
+          c.save();
+          if (v === 0) {
+            // «Остання дочка Криптону»: пропалений слід променя на бетоні
+            const sg = c.createRadialGradient(dx, dy, 6, dx, dy, 136);
+            sg.addColorStop(0, 'rgba(42, 16, 22, 0.80)');
+            sg.addColorStop(0.5, 'rgba(255, 86, 54, 0.28)');
+            sg.addColorStop(1, 'rgba(80, 20, 24, 0)');
+            c.fillStyle = sg; c.beginPath(); c.ellipse(dx, dy, 136, 28, 0, 0, Math.PI * 2); c.fill();
+          } else if (v === 1) {
+            // «Наднова спалаху»: золотисто-темний кратер наднової
+            const ng = c.createRadialGradient(dx, dy, 8, dx, dy, 165);
+            ng.addColorStop(0, 'rgba(32, 18, 12, 0.84)');
+            ng.addColorStop(0.45, 'rgba(255, 164, 52, 0.34)');
+            ng.addColorStop(1, 'rgba(120, 48, 16, 0)');
+            c.fillStyle = ng; c.beginPath(); c.ellipse(dx, dy, 165, 34, 0, 0, Math.PI * 2); c.fill();
+          } else {
+            // «Ураган і зріз»: розметений пил і волога смуга урагану
+            const wg = c.createRadialGradient(dx, dy, 8, dx, dy, 148);
+            wg.addColorStop(0, 'rgba(22, 34, 52, 0.72)');
+            wg.addColorStop(0.52, 'rgba(124, 212, 248, 0.28)');
+            wg.addColorStop(1, 'rgba(60, 120, 180, 0)');
+            c.fillStyle = wg; c.beginPath(); c.ellipse(dx, dy, 148, 30, 0, 0, Math.PI * 2); c.fill();
           }
           c.restore();
         };
@@ -2769,47 +3016,45 @@ export class Renderer {
     st.dark = 0;
 
     if (a.ch === 2) {
+      const eyes44 = SG26_EYES[44];
       if (variant === 0) {
-        // «Остання дочка Криптону»: надзвуковий круговий шквал + діагональний тепловий залп
+        // «Остання дочка Криптону»: надзвуковий круговий шквал + діагональний тепловий залп строго з очей #44!
         const lift = 28 * ramp(0, 28) * (1 - ramp(115, 42));
         const pose = lerpPose(Z.sun, Z.airbeam_h, ramp(18, 22) * (1 - ramp(115, 36)));
-        st.pose[a.i] = { pose, oy: lift };
+        st.pose[a.i] = { pose, oy: lift, atlasFrame: t < 42 ? 47 : t < 118 ? 44 : 62 };
         st.pose[d.i] = {
           pose: lerpPose(Z.dizzy1, Z.airHit, ramp(36, 20)),
           oy: 18 * ramp(36, 30),
           post: t >= 82 ? { sil: [255, 228, 150], dissolve: ramp(88, 42), fromTop: true } : null,
         };
         st.front = (g, cam) => {
-          const x = d.x - cam, y = gy - 34 - st.pose[d.i].oy;
+          const y = gy - 34 - st.pose[d.i].oy;
           if (t >= 34 && t < 78 && t % 6 === 0) {
-            this.drawVfxSprite(g, 'crit_hit', (t / 6) % 6, x + ((t % 12) - 6) * 2, y, a.face, 0.72);
+            this.pendingHdFx.push({ kind: 'impact', x: d.x + ((t % 12) - 6) * 2, y: gy - y, dir: a.face, heavy: true, col: '#ffe066', t: 0, dur: 8 });
             this.spark(d.x, gy - y, '#ffe066', 3.4, 12);
           }
-          if (t >= 78 && t < 120) this.drawVfxSprite(g, 'plasma_blast', Math.min(8, Math.floor((t - 78) * 0.25)), x, y, 1, 0.76);
+          if (t === 78) this.pendingHdFx.push({ kind: 'hd_plasma_burst', x: d.x, y: gy - y, t: 0, dur: 44 });
         };
         st.hd = (c, cam) => {
           if (t < 42 || t >= 118) return;
           const ax = a.x - cam, ay = gy - lift;
           const fade = t < 50 ? ramp(42, 8) : 1 - ramp(106, 12);
           this.drawDualHeatVision(c, {
-            xL: ax + a.face * 2, yL: ay - 46, xR: ax + a.face * 3.8, yR: ay - 46,
+            xL: ax + a.face * eyes44.xL, yL: ay - eyes44.y, xR: ax + a.face * eyes44.xR, yR: ay - eyes44.y,
             tx: d.x - cam, ty: gy - 34 - st.pose[d.i].oy, fade: Math.max(0, fade), pulse: 1.05, hit: t >= 50, t,
           });
         };
       } else if (variant === 1) {
-        // «Наднова спалаху»: міні-сонце над головою та спопеляючий вибух
+        // «Наднова спалаху»: міні-сонце над головою та гладкий HD-вибух наднової
         const lift = 22 * ramp(0, 26) * (1 - ramp(104, 38));
-        st.pose[a.i] = { pose: lerpPose(Z.flare_w, Z.flare_h, ramp(18, 22) * (1 - ramp(98, 34))), oy: lift };
+        st.pose[a.i] = { pose: lerpPose(Z.flare_w, Z.flare_h, ramp(18, 22) * (1 - ramp(98, 34))), oy: lift, atlasFrame: t < 22 ? 20 : t < 106 ? 48 : 63 };
         st.pose[d.i] = {
           pose: lerpPose(Z.dizzy1, Z.vicShock, ramp(44, 18)),
           post: t >= 66 ? { tint: [[255, 220, 120], 0.85], dissolve: ramp(76, 36), fromTop: true } : null,
         };
-        st.front = (g, cam) => {
-          const x = d.x - cam, y = gy - 32;
-          if (t >= 64 && t < 114) {
-            this.drawVfxSprite(g, 'big_explosion', Math.min(13, Math.floor((t - 64) * 0.3)), x, gy + 2, 1, 0.88);
-            this.spark(d.x, 30, '#fff29e', 3.6, 14);
-          }
+        st.front = () => {
+          if (t === 64) this.pendingHdFx.push({ kind: 'hd_supernova_blast', x: d.x, y: 0, t: 0, dur: 50 });
+          if (t >= 64 && t < 110 && t % 2 === 0) this.spark(d.x, 30, '#fff29e', 3.6, 14);
         };
         st.hd = (c, cam) => {
           if (t < 24 || t >= 106) return;
@@ -2826,24 +3071,26 @@ export class Renderer {
           c.restore();
         };
       } else {
-        // «Ураган і зріз»: смерч ураганного дихання + тепловий розріз крізь вихор
-        st.pose[a.i] = { pose: lerpPose(Z.wind_w, Z.wind_h, ramp(12, 20) * (1 - ramp(102, 34))) };
+        // «Ураган і зріз»: гладкий HD-смерч + подвійний тепловий розріз строго з очей #44!
+        st.pose[a.i] = { pose: lerpPose(Z.wind_w, Z.wind_h, ramp(12, 20) * (1 - ramp(102, 34))), atlasFrame: t < 64 ? 45 : t < 112 ? 44 : 64 };
         st.pose[d.i] = {
           pose: lerpPose(Z.dizzy2, Z.airHit, ramp(32, 24)),
           oy: ramp(34, 42) * 54,
           ox: Math.sin(t * 0.36) * 14 * ramp(34, 24),
           post: t >= 74 ? { tint: [[140, 238, 255], 0.72], dissolve: ramp(84, 32), fromTop: false } : null,
         };
-        st.front = (g, cam) => {
-          const x = d.x - cam;
-          if (t >= 26 && t < 108) this.drawVfxSprite(g, 'storm_vortex', Math.floor((t - 26) * 0.55) % 15, x, gy + 2, 1, 1.32);
-          if (t >= 68 && t < 112) this.drawVfxSprite(g, 'crit_hit', Math.min(5, Math.floor((t - 68) * 0.35)), x, gy - 34 - st.pose[d.i].oy, a.face, 0.75);
+        st.front = () => {
+          if (t === 68) this.pendingHdFx.push({ kind: 'impact', x: d.x, y: 34 + st.pose[d.i].oy, dir: a.face, heavy: true, col: '#ff5262', t: 0, dur: 12 });
+          if (t >= 68 && t < 104 && t % 4 === 0) this.spark(d.x, 34 + st.pose[d.i].oy, '#ff7878', 3.0, 12);
         };
         st.hd = (c, cam) => {
+          if (t >= 26 && t < 108) {
+            this.drawHdFxItem(c, { kind: 'hd_wind_funnel', x: d.x, y: 0, dir: 1, scale: 1.5, h: 250, wTop: 92, wBot: 22, age: t - 26, t: 0, dur: 1 }, cam, gy);
+          }
           if (t < 64 || t >= 108) return;
           const ax = a.x - cam, ay = gy;
           this.drawDualHeatVision(c, {
-            xL: ax + a.face * 2, yL: ay - 46, xR: ax + a.face * 3.8, yR: ay - 46,
+            xL: ax + a.face * eyes44.xL, yL: ay - eyes44.y, xR: ax + a.face * eyes44.xR, yR: ay - eyes44.y,
             tx: d.x - cam, ty: gy - 36 - st.pose[d.i].oy, fade: 1 - ramp(94, 14), pulse: 1.0, hit: true, t,
           });
         };

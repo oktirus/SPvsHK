@@ -1,4 +1,4 @@
-// Супергьорл 2026 HD (60 поз, WebP 8×8, 432×432 1:1 під 1920×1080, per-pose anchor).
+// Супергьорл 2026 HD (65 поз, WebP 8×9, 432×432 1:1 під 1920×1080, per-pose anchor).
 // 0..11  — 12-кадровий спринт Pose-Guided Split-Row NEAR/FAR (4/2 фізика, 0 клампів).
 // 12..19 — idle (4), block_high, crouch_enter, crouch_hold (<=34u), crouch_block.
 // 20..27 — jump_rise/apex/fall (прямий стрибок), land_squat, dash_fwd, dash_back, hit_recoil, knockdown.
@@ -6,13 +6,52 @@
 // 36..43 — 8-кадрова бойова хода: walk_fwd (4) + walk_back (4).
 // 44..51 — heat_vision, hurricane_breath, cosmic_cross, hover, solar_flare, roundhouse_kick, crouch_jab, air_punch.
 // 52..59 — krypton_strike, grab_throw, windup_kick (також sg_k2 коліно), windup_hook, hit_low, air_hit, getup_rise, dizzy.
+// 60..64 — block_impact, brake_stop, win_krypton, win_nova, win_hurricane (Хвиля 2).
 import { CHARS } from '../sim/data.js';
 import { loadHdAtlas } from './hd-atlas.js';
 
 export const SG26_CELL = 432;
 export const SG26_COLS = 8;
-export const SG26_ROWS = 8;
-export const SG26_POSES = 60;
+export const SG26_ROWS = 9;
+export const SG26_POSES = 65;
+
+// Виміряні реальні координати зіниць і губ (world units, 1u = 6 px у 432×432, anchor = [216, 408]).
+// Перевіряється автотестом tests/supergirl-eyes.test.js по реальних RGBA-пікселях supergirl-2026-hd.webp.
+export const SG26_EYES = {
+  44: { xL: 1.67, xR: 3.83, y: 48.67 }, // heat_vision: raw (226,116), (239,116)
+  47: { xL: 2.67, xR: 5.00, y: 59.50 }, // hover:       raw (232,51),  (246,51)
+};
+export const SG26_MOUTH = {
+  45: { x: 4.00, y: 45.67 }, // hurricane_breath: raw (240,134)
+};
+
+// Виміряні реальні координати ударних кінцівок (world units, 1u = 6 px від anchor).
+export const SG26_LIMBS = {
+  28: [26.3, 37.2], // jab (sg_p)
+  29: [29.2, 36.6], // cross (sg_p2)
+  30: [19.3, 54.2], // upper (sg_ch)
+  31: [31.2, 35.4], // kickF (sg_k)
+  32: [33.7,  1.4], // sweep (sg_ck)
+  33: [28.2,  4.8], // airK (sg_jk)
+  34: [28.7, 38.5], // hook (sg_h)
+  46: [25.8, 37.4], // crossup (sg_cross)
+  50: [26.3, 25.7], // cjab (sg_cp)
+  51: [25.2, 32.6], // airP (sg_jp)
+  52: [10.8, 51.3], // somersault (sg_h2)
+  53: [27.2, 40.5], // throw (sg_throw)
+  54: [16.0, 33.4], // knee (sg_k2)
+};
+
+export function sg26StrikePoint(f, worldX, gap = Infinity) {
+  if (!f || f.st !== 'atk' || !f.mv) return null;
+  const clip = clips[f.mv];
+  if (!clip) return null;
+  const pt = SG26_LIMBS[clip[1]];
+  if (!pt) return null;
+  const near = Math.max(0, Math.min(1, (44 - gap) / 10));
+  const rx = pt[0] - near * (clip[1] === 31 || clip[1] === 32 || clip[1] === 33 ? 4 : 2);
+  return [worldX + f.face * rx, f.y + pt[1] - 0.5];
+}
 
 // [замах, контакт, повернення] для всіх 17 прийомів CHARS[2].moves.
 const clips = {
@@ -47,11 +86,12 @@ function attackFrame(f) {
   return sample(recover, f.t - m.su - m.ac, m.rc || 6);
 }
 
-export function supergirl2026Frame(f, time, landed = false, variant = 0) {
+export function supergirl2026Frame(f, time, landed = false, variant = 0, braking = false) {
   const t = f.t;
   switch (f.st) {
     case 'stand':
       if (landed && t < 5) return 23;
+      if (braking && t < 7) return 61;
       return 12 + (Math.floor(time / 9) % 4);
     case 'walk':
       if (f.vx * f.face < 0) return 40 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
@@ -63,8 +103,9 @@ export function supergirl2026Frame(f, time, landed = false, variant = 0) {
       if (t < 13) return (t - 1) % 12;
       return 23;
     case 'block':
-    case 'bstun':
       return f.bc ? 19 : 16;
+    case 'bstun':
+      return f.bc ? 19 : 60;
     case 'crouch':
       return t < 3 ? 17 : 18;
     case 'jump':
@@ -100,9 +141,9 @@ export function supergirl2026Frame(f, time, landed = false, variant = 0) {
     case 'win':
       return t < 5 ? 12 : 35;
     case 'fin_att':
-      if (variant === 1) return t < 22 ? 20 : t < 106 ? 48 : 35;
-      if (variant === 2) return t < 64 ? 45 : t < 112 ? 44 : 35;
-      return t < 42 ? 47 : t < 118 ? 44 : 35;
+      if (variant === 1) return t < 22 ? 20 : t < 106 ? 48 : 63;
+      if (variant === 2) return t < 64 ? 45 : t < 112 ? 44 : 64;
+      return t < 42 ? 47 : t < 118 ? 44 : 62;
     case 'fin_vic':
       return t < 42 ? 59 : t < 64 ? 26 : 57;
     default:

@@ -31,7 +31,7 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
   assert.equal(ROSTER[3].atlas, 'mary-embrey');
   assert.equal(CHARS[3].fin.name, 'ФУРА ЛОС-АНДЖЕЛЕСА');
 
-  assert.deepEqual(readWebpSize('public/sprites/supergirl-2026-hd.webp'), [3456, 3456]);
+  assert.deepEqual(readWebpSize('public/sprites/supergirl-2026-hd.webp'), [3456, 3888]);
   assert.deepEqual(readWebpSize('public/sprites/mary-embrey-hd.webp'), [3456, 3456]);
   const [fw, fh] = readWebpSize('public/sprites/mary-fatality-truck.webp');
   assert.ok(fw >= 900 && fh >= 400);
@@ -49,15 +49,15 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
     assert.ok(Number.isFinite(item.x) && Number.isFinite(item.y) && item.w > 0 && item.h > 0);
   }
 
-  for (const [jsonPath, ch, frameFn] of [
-    ['public/sprites/supergirl-2026-hd.json', 2, supergirl2026Frame],
-    ['public/sprites/mary-embrey-hd.json', 3, maryEmbreyFrame],
+  for (const [jsonPath, ch, frameFn, expectedRows, expectedPoses] of [
+    ['public/sprites/supergirl-2026-hd.json', 2, supergirl2026Frame, 9, 65],
+    ['public/sprites/mary-embrey-hd.json', 3, maryEmbreyFrame, 8, 60],
   ]) {
     const meta = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     assert.deepEqual(meta.cell, [432, 432]);
     assert.equal(meta.cols, 8);
-    assert.equal(meta.rows, 8);
-    assert.equal(Object.keys(meta.poses).length, 60);
+    assert.equal(meta.rows, expectedRows);
+    assert.equal(Object.keys(meta.poses).length, expectedPoses);
     assert.equal(meta.qa.clipped_frames, 0);
     assert.equal(meta.qa.total_green_halo, 0);
     assert.equal(meta.qa.total_magenta_halo, 0);
@@ -67,21 +67,21 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
       assert.ok(Array.isArray(p.anchor) && p.anchor.length === 2, `${name} anchor`);
       assert.ok(Number.isFinite(p.anchor[0]) && p.anchor[0] >= 0 && p.anchor[0] <= 432, `${name} apx`);
       assert.ok(Number.isFinite(p.anchor[1]) && p.anchor[1] >= 0 && p.anchor[1] <= 432, `${name} apy`);
-      assert.ok(p.col >= 0 && p.col < 8 && p.row >= 0 && p.row < 8, `${name} grid`);
+      assert.ok(p.col >= 0 && p.col < 8 && p.row >= 0 && p.row < expectedRows, `${name} grid`);
     }
 
     for (const [mv, m] of Object.entries(CHARS[ch].moves)) {
       const id = frameFn({ ch, st: 'atk', mv, t: m.su, rt: -1, face: 1, vx: 0, vy: 0 }, 0);
-      assert.ok(Number.isInteger(id) && id >= 0 && id < 60, `${mv} -> ${id}`);
+      assert.ok(Number.isInteger(id) && id >= 0 && id < expectedPoses, `${mv} -> ${id}`);
     }
     for (let v = 0; v < FINISHERS[ch].length; v++) {
       const id = frameFn({ ch, st: 'fin_att', t: 55, face: 1, vx: 0, vy: 0 }, 0, false, v);
-      assert.ok(Number.isInteger(id) && id >= 0 && id < 60, `fin v=${v} -> ${id}`);
+      assert.ok(Number.isInteger(id) && id >= 0 && id < expectedPoses, `fin v=${v} -> ${id}`);
     }
     // Перевіряємо всі основні стани
     for (const st of ['stand', 'walk', 'dash', 'block', 'bstun', 'crouch', 'jump', 'hit', 'air_hit', 'down', 'ko', 'getup', 'dizzy', 'grab_try', 'grab_att', 'grab_vic', 'drive', 'ultra_try', 'ultra_att', 'ultra_vic', 'win', 'fin_vic']) {
       const id = frameFn({ ch, st, t: 10, vx: 1.5, vy: 1, face: 1, dd: 1, bc: false, stun: 8 }, 10);
-      assert.ok(Number.isInteger(id) && id >= 0 && id < 60, `st=${st} -> ${id}`);
+      assert.ok(Number.isInteger(id) && id >= 0 && id < expectedPoses, `st=${st} -> ${id}`);
     }
     const sprintSet = new Set();
     for (let t = 20; t < 20 + 36; t++) {
@@ -97,6 +97,14 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
 
   const k2 = CHARS[2].moves.sg_k2;
   assert.equal(supergirl2026Frame({ ch: 2, st: 'atk', mv: 'sg_k2', t: k2.su, rt: -1, face: 1 }, 0), 54);
+  // Хвиля 2 Супергьорл (#60..#64)
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'bstun', t: 2, bc: false, face: 1 }, 0), 60);
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'bstun', t: 2, bc: true, face: 1 }, 0), 19);
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'block', t: 2, bc: false, face: 1 }, 0), 16);
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'stand', t: 3, face: 1 }, 0, false, 0, true), 61);
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'fin_att', t: 120, face: 1 }, 0, false, 0), 62);
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'fin_att', t: 120, face: 1 }, 0, false, 1), 63);
+  assert.equal(supergirl2026Frame({ ch: 2, st: 'fin_att', t: 120, face: 1 }, 0, false, 2), 64);
 });
 
 test('hd-atlas dissolve скидає globalAlpha та fillStyle після tint (без 42% привида)', async () => {
