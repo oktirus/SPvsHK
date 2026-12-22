@@ -32,7 +32,7 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
   assert.equal(CHARS[3].fin.name, 'ФУРА ЛОС-АНДЖЕЛЕСА');
 
   assert.deepEqual(readWebpSize('public/sprites/supergirl-2026-hd.webp'), [3456, 3888]);
-  assert.deepEqual(readWebpSize('public/sprites/mary-embrey-hd.webp'), [3456, 3456]);
+  assert.deepEqual(readWebpSize('public/sprites/mary-embrey-hd.webp'), [3456, 3888]);
   const [fw, fh] = readWebpSize('public/sprites/mary-fatality-truck.webp');
   assert.ok(fw >= 900 && fh >= 400);
 
@@ -51,7 +51,7 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
 
   for (const [jsonPath, ch, frameFn, expectedRows, expectedPoses] of [
     ['public/sprites/supergirl-2026-hd.json', 2, supergirl2026Frame, 9, 65],
-    ['public/sprites/mary-embrey-hd.json', 3, maryEmbreyFrame, 8, 60],
+    ['public/sprites/mary-embrey-hd.json', 3, maryEmbreyFrame, 9, 65],
   ]) {
     const meta = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     assert.deepEqual(meta.cell, [432, 432]);
@@ -105,6 +105,14 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
   assert.equal(supergirl2026Frame({ ch: 2, st: 'fin_att', t: 120, face: 1 }, 0, false, 0), 62);
   assert.equal(supergirl2026Frame({ ch: 2, st: 'fin_att', t: 120, face: 1 }, 0, false, 1), 63);
   assert.equal(supergirl2026Frame({ ch: 2, st: 'fin_att', t: 120, face: 1 }, 0, false, 2), 64);
+  // Хвиля 2 Мері Ембрі (#60..#64)
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'bstun', t: 2, bc: false, face: 1 }, 0), 60);
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'bstun', t: 2, bc: true, face: 1 }, 0), 19);
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'block', t: 2, bc: false, face: 1 }, 0), 16);
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'stand', t: 3, face: 1 }, 0, false, 0, true), 61);
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'fin_att', t: 120, face: 1 }, 0, false, 0), 62);
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'fin_att', t: 120, face: 1 }, 0, false, 1), 63);
+  assert.equal(maryEmbreyFrame({ ch: 3, st: 'fin_att', t: 120, face: 1 }, 0, false, 2), 64);
 });
 
 test('hd-atlas dissolve скидає globalAlpha та fillStyle після tint (без 42% привида)', async () => {

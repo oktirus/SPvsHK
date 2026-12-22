@@ -1,13 +1,13 @@
 {
   "character": "mary_embrey_hd",
-  "version": 1,
+  "version": 3,
   "format": "webp-q94-aq100",
   "cell": [
     432,
     432
   ],
   "cols": 8,
-  "rows": 8,
+  "rows": 9,
   "anchor": [
     216,
     408
@@ -22,11 +22,11 @@
     ],
     "grid": [
       8,
-      8
+      9
     ],
     "atlas_px": [
       3456,
-      3456
+      3888
     ],
     "max_scale_4x2": 0.5258,
     "max_scale_run": 0.7506,
@@ -50,9 +50,16 @@
       -342,
       -333
     ],
-    "webp_bytes": 1211850,
-    "webp_mb": 1.16,
-    "truck_webp_bytes": 139924
+    "webp_bytes": 1289856,
+    "webp_mb": 1.23,
+    "truck_webp_bytes": 139924,
+    "wave2_scales": {
+      "block_impact": 0.9873,
+      "brake_stop": 0.9868,
+      "win_truck": 0.9631,
+      "win_storm": 0.9631,
+      "win_wall": 0.9658
+    }
   },
   "poses": {
     "run_00": {
@@ -1313,6 +1320,111 @@
       "reach_u": 18.0,
       "left_u": 10.8,
       "height_u": 55.0,
+      "foot_y": 0
+    },
+    "block_impact": {
+      "index": 60,
+      "col": 4,
+      "row": 7,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -112,
+        -312
+      ],
+      "size": [
+        231,
+        312
+      ],
+      "reach_u": 19.8,
+      "left_u": 18.7,
+      "height_u": 52.0,
+      "foot_y": 0
+    },
+    "brake_stop": {
+      "index": 61,
+      "col": 5,
+      "row": 7,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -159,
+        -298
+      ],
+      "size": [
+        293,
+        298
+      ],
+      "reach_u": 22.3,
+      "left_u": 26.5,
+      "height_u": 49.7,
+      "foot_y": 0
+    },
+    "win_truck": {
+      "index": 62,
+      "col": 6,
+      "row": 7,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -62,
+        -339
+      ],
+      "size": [
+        138,
+        339
+      ],
+      "reach_u": 12.7,
+      "left_u": 10.3,
+      "height_u": 56.5,
+      "foot_y": 0
+    },
+    "win_storm": {
+      "index": 63,
+      "col": 7,
+      "row": 7,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -80,
+        -339
+      ],
+      "size": [
+        179,
+        339
+      ],
+      "reach_u": 16.5,
+      "left_u": 13.3,
+      "height_u": 56.5,
+      "foot_y": 0
+    },
+    "win_wall": {
+      "index": 64,
+      "col": 0,
+      "row": 8,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -85,
+        -339
+      ],
+      "size": [
+        154,
+        339
+      ],
+      "reach_u": 11.5,
+      "left_u": 14.2,
+      "height_u": 56.5,
       "foot_y": 0
     }
   }

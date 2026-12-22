@@ -1,4 +1,4 @@
-// Мері Ембрі HD (60 поз, WebP 8×8, 432×432 1:1 під 1920×1080, per-pose anchor).
+// Мері Ембрі HD (65 поз, WebP 8×9, 432×432 1:1 під 1920×1080, per-pose anchor).
 // 0..11  — 12-кадровий спринт Pose-Guided Split-Row NEAR/FAR (4/2 фізика, Stride B v2 ~26° нахил, 0 клампів).
 // 12..19 — idle (4), block_high, crouch_enter, crouch_hold (<=37u), crouch_block.
 // 20..27 — jump_rise/apex/fall (прямий стрибок), land_squat, dash_fwd, dash_back, hit_recoil, knockdown.
@@ -6,13 +6,45 @@
 // 36..43 — 8-кадрова бойова хода: walk_fwd (4) + walk_back (4).
 // 44..51 — parry_stance, wall_shove, storm_summon, pull_vortex, parry_counter, roundhouse_kick, crouch_jab, gale_dive.
 // 52..59 — body_lunge, grab_throw, windup_kick, windup_hook, hit_low, air_hit, getup_rise, dizzy.
+// 60..64 — block_impact, brake_stop, win_truck, win_storm, win_wall (Хвиля 2).
 import { CHARS } from '../sim/data.js';
 import { loadHdAtlas, loadImage } from './hd-atlas.js';
 
 export const MARY_CELL = 432;
 export const MARY_COLS = 8;
-export const MARY_ROWS = 8;
-export const MARY_POSES = 60;
+export const MARY_ROWS = 9;
+export const MARY_POSES = 65;
+
+// Виміряні реальні координати ударних кінцівок (world units, 1u = 6 px від per-pose anchor у 432×432).
+// Перевіряється автотестом tests/mary-limbs.test.js по реальних RGBA-пікселях mary-embrey-hd.webp.
+export const MARY_LIMBS = {
+  28: [28.1, 41.4], // jab (m_p)
+  29: [29.9, 40.8], // cross (m_p2, m_jp)
+  30: [18.3, 56.8], // uppercut (m_ch)
+  31: [33.2, 37.7], // front_kick (m_k)
+  32: [33.6,  6.6], // low_sweep (m_ck)
+  33: [28.2,  5.2], // air_kick (m_jk)
+  34: [27.3, 42.2], // angry_hook (m_h)
+  45: [31.8, 44.3], // wall_shove (m_wall)
+  48: [34.0, 43.3], // parry_counter (m_parry_atk)
+  49: [33.2, 54.8], // roundhouse_kick (m_k2)
+  50: [28.0,  1.9], // crouch_jab (m_cp)
+  51: [26.1, 30.3], // gale_dive (m_gale)
+  52: [30.9, 41.2], // body_lunge (m_h2)
+  53: [27.0, 42.8], // grab_throw (m_throw)
+};
+
+export function maryStrikePoint(f, worldX, gap = Infinity) {
+  if (!f || f.st !== 'atk' || !f.mv) return null;
+  const clip = clips[f.mv];
+  if (!clip) return null;
+  const pt = MARY_LIMBS[clip[1]];
+  if (!pt) return null;
+  const isKick = clip[1] === 31 || clip[1] === 32 || clip[1] === 33 || clip[1] === 49;
+  const near = Math.max(0, Math.min(1, (44 - gap) / 10));
+  const rx = pt[0] - near * (isKick ? 4 : 2);
+  return [worldX + f.face * rx, f.y + pt[1] - 0.5];
+}
 
 // [замах, контакт, повернення] для всіх 18 прийомів CHARS[3].moves.
 const clips = {
@@ -48,11 +80,12 @@ function attackFrame(f) {
   return sample(recover, f.t - m.su - m.ac, m.rc || 6);
 }
 
-export function maryEmbreyFrame(f, time, landed = false, variant = 0) {
+export function maryEmbreyFrame(f, time, landed = false, variant = 0, braking = false) {
   const t = f.t;
   switch (f.st) {
     case 'stand':
       if (landed && t < 5) return 23;
+      if (braking && t < 7) return 61;
       return 12 + (Math.floor(time / 9) % 4);
     case 'walk':
       if (f.vx * f.face < 0) return 40 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
@@ -64,8 +97,9 @@ export function maryEmbreyFrame(f, time, landed = false, variant = 0) {
       if (t < 13) return (t - 1) % 12;
       return 23;
     case 'block':
-    case 'bstun':
       return f.bc ? 19 : 16;
+    case 'bstun':
+      return f.bc ? 19 : 60;
     case 'crouch':
       return t < 3 ? 17 : 18;
     case 'jump':
@@ -101,14 +135,14 @@ export function maryEmbreyFrame(f, time, landed = false, variant = 0) {
     case 'win':
       return t < 5 ? 12 : 35;
     case 'fin_att':
-      if (variant === 1) return t < 20 ? 44 : t < 112 ? 46 : 35;
-      if (variant === 2) return t < 32 ? 55 : t < 98 ? 45 : 35;
-      // Варіант 0: «Фура Лос-Анджелеса» — підхоплює знизу (#23), тримає над головою (#46), жбурляє (#45), приземлення (#23) → перемога (#35)
+      if (variant === 1) return t < 20 ? 44 : t < 112 ? 46 : 63;
+      if (variant === 2) return t < 32 ? 55 : t < 98 ? 45 : 64;
+      // Варіант 0: «Фура Лос-Анджелеса» — підхоплює знизу (#23), тримає над головою (#46), жбурляє (#45), приземлення (#23) → перемога (#62)
       if (t < 16) return 23;
       if (t < 48) return 46;
       if (t < 78) return 45;
       if (t < 96) return 23;
-      return 35;
+      return 62;
     case 'fin_vic':
       return t < 42 ? 59 : t < 64 ? 26 : 57;
     default:
