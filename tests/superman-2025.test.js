@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { step, BTN } from '../public/js/sim/core.js';
 import { CHARS, COMBOS, ROSTER } from '../public/js/sim/data.js';
 import {
-  SM25_CELL, SM25_COLS, SM25_ROWS, SM25_POSES,
+  SM25_CELL, SM25_COLS, SM25_ROWS, SM25_POSES, SM25_HD_POSES,
   superman2025Frame, drawSuperman2025,
 } from '../public/js/render/superman-2025-atlas.js';
 import { PixBuf } from '../public/js/render/pixel.js';
@@ -46,7 +46,7 @@ test('Супермен 2025 не змінює симуляцію бою, ком�
 });
 
 test('Атлас Супермена 2025 існує (2880×2304 PNG), покриває всі 80 поз, бойовий крок вперед/назад, 12f спринт, 12f повітряний захват, прямий стрибок, 3 фінали фаталіті, Wave 2 пози і P2 Solar Black Suit', () => {
-  const pngPath = new URL('../public/sprites/superman-2025.png', import.meta.url);
+  const pngPath = new URL('../docs/legacy-sprites/superman-2025.png', import.meta.url);
   const raw = fs.readFileSync(pngPath);
   assert.equal(raw.readUInt32BE(16), SM25_CELL * SM25_COLS);
   assert.equal(raw.readUInt32BE(20), SM25_CELL * SM25_ROWS);
@@ -54,24 +54,23 @@ test('Атлас Супермена 2025 існує (2880×2304 PNG), покри
   const used = new Set();
   const sample = (f, time = f.t, landed = false, variant = 0, braking = false) => {
     const id = superman2025Frame({ ch: 0, face: 1, rt: -1, ...f }, time, landed, variant, braking);
-    assert.ok(Number.isInteger(id) && id >= 0 && id < SM25_POSES, `invalid frame ${id}`);
+    assert.ok(Number.isInteger(id) && id >= 0 && id < SM25_HD_POSES, `invalid frame ${id}`);
     used.add(id);
     return id;
   };
 
-  // Короткий крок уперед — бойова хода 36..39; тривалий рух — 12f спринт 0..11
-  const walkShort = new Set();
-  for (let t = 0; t < 22; t++) walkShort.add(sample({ st: 'walk', t, vx: 1.4, face: 1 }));
-  assert.deepEqual([...walkShort].sort((a, b) => a - b), [36, 37, 38, 39]);
+  // M-1/M-2: хода вперед/назад без спринту на швидкості ходи (дільник 10.5u); ривок — 0..11 + гальмування #66
+  const walkFwd = new Set();
+  for (let t = 0; t < 64; t++) walkFwd.add(sample({ st: 'walk', t, vx: 1.4, face: 1 }));
+  assert.deepEqual([...walkFwd].sort((a, b) => a - b), [36, 37, 38, 39]);
 
-  const runSustained = new Set();
-  for (let t = 22; t < 64; t++) runSustained.add(sample({ st: 'walk', t, vx: 1.4, face: 1 }));
-  assert.equal(runSustained.size, 12, 'Тривалий рух уперед має проходити всі 12 фаз спринту');
-
-  // Відступ назад — виключно біомеханічний крок назад 40..43
   const walkBack = new Set();
   for (let t = 0; t < 60; t++) walkBack.add(sample({ st: 'walk', t, vx: -1.1, face: 1 }));
   assert.deepEqual([...walkBack].sort((a, b) => a - b), [40, 41, 42, 43]);
+
+  assert.equal(sample({ st: 'dash', t: 10, dd: 1, face: 1 }), 66);
+  assert.equal(sample({ st: 'dash', t: 13, dd: 1, face: 1 }), 14);
+  assert.equal(sample({ st: 'drive', t: 4, face: 1 }), 24);
 
   // Перевіряємо всі 17 прийомів Супермена: зміна кадру на першому активному такті su
   for (const [mv, m] of Object.entries(CHARS[0].moves)) {

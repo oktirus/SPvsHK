@@ -11,11 +11,11 @@
 <div id="app">
   <canvas id="game" tabindex="0" aria-label="Ігрове поле"></canvas>
 
-  <div id="menu" class="overlay sf6-card">
+  <div id="menu" class="overlay sf6-card" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
     <div class="street-tag">STREET INK · ARCADE FIGHTER</div>
-    <h1>ДАХИ НАД ПОРТОМ</h1>
+    <h1 id="menuTitle">ДАХИ НАД ПОРТОМ</h1>
     <p class="tagline">Супермен проти Хенкока · 1 на 1</p>
-    <p id="onlineScore" class="online-score">Завантаження онлайн-рахунку…</p>
+    <p id="onlineScore" class="online-score" aria-live="polite">Завантаження онлайн-рахунку…</p>
     <div class="buttons">
       <button class="primary" data-act="cpu"><span>Проти комп'ютера</span></button>
       <button data-act="local"><span>Удвох на одній клавіатурі</span></button>
@@ -24,35 +24,90 @@
       <button data-act="join"><span>Онлайн: приєднатися за кодом</span></button>
       <button data-act="moves"><span>Прийоми та керування</span></button>
     </div>
-    <p class="small">Звук: <button id="mute" class="link">увімкнено</button> · Сенсорний геймпад: <button id="touchToggle" class="link">авто</button></p>
+    <p class="small settings-row">
+      Звук: <button id="mute" class="link">увімкнено</button> ·
+      Складність: <button id="aiSkill" class="link">середня</button> ·
+      Ефекти: <button id="fxToggle" class="link">повні</button> ·
+      Тач: <button id="touchToggle" class="link">авто</button>
+    </p>
   </div>
 
-  <div id="lobby" class="overlay sf6-card hidden">
+  <div id="pause" class="overlay sf6-card hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <h2 id="pauseTitle">ПАУЗА</h2>
+    <p id="pauseNote" class="tagline hidden">Онлайн-матч триває у фоні</p>
+    <div class="buttons">
+      <button class="primary" data-act="resume"><span>Продовжити</span></button>
+      <button data-act="movesFromPause"><span>Прийоми та керування</span></button>
+      <button data-act="quitAsk"><span>Вийти в меню</span></button>
+    </div>
+    <div id="quitConfirm" class="confirm-row hidden">
+      <span>Точно вийти й завершити поточний матч?</span>
+      <div class="buttons row">
+        <button data-act="quitCancel"><span>Ні, лишитись</span></button>
+        <button class="danger" data-act="quitYes"><span>Так, вийти</span></button>
+      </div>
+    </div>
+    <div class="vol-grid">
+      <label>Музика <input id="volBgm" type="range" min="0" max="100" value="100"></label>
+      <label>Диктор <input id="volVoice" type="range" min="0" max="100" value="100"></label>
+      <label>Ефекти <input id="volSfx" type="range" min="0" max="100" value="100"></label>
+    </div>
+    <p class="small settings-row">
+      Звук: <button id="mutePause" class="link">увімкнено</button> ·
+      Ефекти: <button id="fxTogglePause" class="link">повні</button> ·
+      Тач-розмір: <button id="touchSize" class="link">100%</button> ·
+      Прозорість: <button id="touchAlpha" class="link">100%</button>
+    </p>
+  </div>
+
+  <div id="loading" class="overlay sf6-card hidden" role="dialog" aria-modal="true" aria-labelledby="loadingTitle">
+    <h2 id="loadingTitle">Завантаження бійців…</h2>
+    <div class="load-bar"><div id="loadFill" class="load-fill"></div></div>
+    <p id="loadingText" class="status" aria-live="polite">Підготовка HD-спрайтів…</p>
+    <div id="loadRetryRow" class="buttons row hidden">
+      <button id="loadRetry" class="primary"><span>Повторити</span></button>
+      <button data-act="back"><span>У меню</span></button>
+    </div>
+  </div>
+
+  <div id="rotateHint" class="rotate-hint hidden" role="status" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-icon">↻</div>
+      <h2>Поверніть телефон горизонтально</h2>
+      <p>Для зручного бою й більшого HUD гра розрахована на альбомну орієнтацію.</p>
+      <div class="buttons row">
+        <button id="fsBtn" class="primary"><span>На весь екран</span></button>
+        <button id="rotateDismiss"><span>Продовжити так</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="lobby" class="overlay sf6-card hidden" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
     <h2 id="lobbyTitle">Онлайн-гра</h2>
     <div id="hostBox" class="hidden">
       <p>Код кімнати — надішліть його супернику:</p>
       <div id="roomCode" class="code">·····</div>
       <p class="small">або посилання: <span id="roomLink" class="mono"></span> <button id="copyLink" class="link">скопіювати</button></p>
-      <p id="hostStatus" class="status">Чекаємо на суперника…</p>
+      <p id="hostStatus" class="status" aria-live="polite">Чекаємо на суперника…</p>
     </div>
     <div id="joinBox" class="hidden">
       <p>Введіть код кімнати:</p>
       <input id="codeInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE" aria-label="Код кімнати">
       <div class="buttons row"><button id="joinGo" class="primary"><span>Приєднатися</span></button></div>
-      <p id="joinStatus" class="status"></p>
+      <p id="joinStatus" class="status" aria-live="polite"></p>
     </div>
     <div class="buttons row"><button data-act="back"><span>Назад</span></button></div>
   </div>
 
-  <div id="moves" class="overlay sf6-card hidden">
-    <h2>Прийоми та керування</h2>
+  <div id="moves" class="overlay sf6-card hidden" role="dialog" aria-modal="true" aria-labelledby="movesTitle">
+    <h2 id="movesTitle">Прийоми та керування</h2>
     <div id="movesBody"></div>
-    <div class="buttons row"><button data-act="back"><span>Назад</span></button></div>
+    <div class="buttons row"><button data-act="movesBack"><span>Назад</span></button></div>
   </div>
 
-  <div id="notice" class="overlay sf6-card hidden">
+  <div id="notice" class="overlay sf6-card hidden" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
     <h2 id="noticeTitle"></h2>
-    <p id="noticeText"></p>
+    <p id="noticeText" aria-live="polite"></p>
     <div class="buttons row"><button data-act="back"><span>У меню</span></button></div>
   </div>
 

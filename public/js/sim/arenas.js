@@ -28,11 +28,11 @@ export const ARENAS = [
     name: 'Міський парк', prop: 'Лавка', kind: 'bench', color: '#e5a964', speed: 3.3, arc: true,
     items: [
       {
-        x: 142, name: 'Паркова лавка', kind: 'bench', color: '#e5a964', speed: 3.3, arc: true, y: 26,
+        x: 138, name: 'Паркова лавка', kind: 'bench', color: '#e5a964', speed: 3.3, arc: true, y: 26,
         hit: { dmg: 11, lvl: 'm', kb: 2.7, bs: 12, hs: 18, heavy: 1 },
       },
       {
-        x: 202, name: 'Смітник', kind: 'trashbin', color: '#7ed09e', speed: 4.1, arc: true, y: 30,
+        x: 198, name: 'Смітник', kind: 'trashbin', color: '#7ed09e', speed: 4.1, arc: true, y: 30,
         hit: ARENA_HIT,
       },
       {

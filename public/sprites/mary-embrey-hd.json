@@ -7,7 +7,7 @@
     432
   ],
   "cols": 8,
-  "rows": 9,
+  "rows": 8,
   "anchor": [
     216,
     408
@@ -81,7 +81,8 @@
       "reach_u": 14.7,
       "left_u": 37.0,
       "height_u": 54.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "run_01": {
       "index": 1,
@@ -102,7 +103,8 @@
       "reach_u": 15.5,
       "left_u": 36.7,
       "height_u": 52.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "run_02": {
       "index": 2,
@@ -123,7 +125,8 @@
       "reach_u": 12.2,
       "left_u": 21.8,
       "height_u": 54.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "run_03": {
       "index": 3,
@@ -144,7 +147,8 @@
       "reach_u": 8.2,
       "left_u": 29.7,
       "height_u": 54.5,
-      "foot_y": -6
+      "foot_y": -6,
+      "page": 0
     },
     "run_04": {
       "index": 4,
@@ -165,7 +169,8 @@
       "reach_u": 11.5,
       "left_u": 40.7,
       "height_u": 54.0,
-      "foot_y": -18
+      "foot_y": -18,
+      "page": 0
     },
     "run_05": {
       "index": 5,
@@ -186,7 +191,8 @@
       "reach_u": 11.0,
       "left_u": 39.2,
       "height_u": 54.2,
-      "foot_y": -8
+      "foot_y": -8,
+      "page": 0
     },
     "run_06": {
       "index": 6,
@@ -207,7 +213,8 @@
       "reach_u": 14.5,
       "left_u": 31.3,
       "height_u": 54.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "run_07": {
       "index": 7,
@@ -228,7 +235,8 @@
       "reach_u": 11.5,
       "left_u": 30.3,
       "height_u": 52.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "run_08": {
       "index": 8,
@@ -249,7 +257,8 @@
       "reach_u": 13.5,
       "left_u": 20.7,
       "height_u": 54.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "run_09": {
       "index": 9,
@@ -270,7 +279,8 @@
       "reach_u": 13.7,
       "left_u": 29.5,
       "height_u": 54.5,
-      "foot_y": -6
+      "foot_y": -6,
+      "page": 0
     },
     "run_10": {
       "index": 10,
@@ -291,7 +301,8 @@
       "reach_u": 21.0,
       "left_u": 39.0,
       "height_u": 54.0,
-      "foot_y": -18
+      "foot_y": -18,
+      "page": 0
     },
     "run_11": {
       "index": 11,
@@ -312,7 +323,8 @@
       "reach_u": 16.8,
       "left_u": 34.5,
       "height_u": 54.2,
-      "foot_y": -8
+      "foot_y": -8,
+      "page": 0
     },
     "idle_0": {
       "index": 12,
@@ -333,7 +345,8 @@
       "reach_u": 14.7,
       "left_u": 16.2,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "idle_1": {
       "index": 13,
@@ -354,7 +367,8 @@
       "reach_u": 15.5,
       "left_u": 15.3,
       "height_u": 56.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "idle_2": {
       "index": 14,
@@ -375,7 +389,8 @@
       "reach_u": 15.3,
       "left_u": 16.0,
       "height_u": 55.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "idle_3": {
       "index": 15,
@@ -396,7 +411,8 @@
       "reach_u": 18.3,
       "left_u": 12.7,
       "height_u": 55.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "block_high": {
       "index": 16,
@@ -417,7 +433,8 @@
       "reach_u": 14.8,
       "left_u": 16.2,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "crouch_enter": {
       "index": 17,
@@ -438,7 +455,8 @@
       "reach_u": 16.0,
       "left_u": 15.0,
       "height_u": 52.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "crouch_hold": {
       "index": 18,
@@ -459,7 +477,8 @@
       "reach_u": 15.3,
       "left_u": 13.2,
       "height_u": 37.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "crouch_block": {
       "index": 19,
@@ -480,7 +499,8 @@
       "reach_u": 16.0,
       "left_u": 13.3,
       "height_u": 36.3,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "jump_rise": {
       "index": 20,
@@ -501,7 +521,8 @@
       "reach_u": 10.3,
       "left_u": 11.0,
       "height_u": 61.2,
-      "foot_y": -9
+      "foot_y": -9,
+      "page": 0
     },
     "jump_apex": {
       "index": 21,
@@ -522,7 +543,8 @@
       "reach_u": 12.3,
       "left_u": 15.0,
       "height_u": 41.5,
-      "foot_y": -21
+      "foot_y": -21,
+      "page": 0
     },
     "jump_fall": {
       "index": 22,
@@ -543,7 +565,8 @@
       "reach_u": 18.5,
       "left_u": 19.5,
       "height_u": 52.8,
-      "foot_y": -12
+      "foot_y": -12,
+      "page": 0
     },
     "land_squat": {
       "index": 23,
@@ -564,7 +587,8 @@
       "reach_u": 15.0,
       "left_u": 20.0,
       "height_u": 46.3,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "dash_fwd": {
       "index": 24,
@@ -585,7 +609,8 @@
       "reach_u": 18.0,
       "left_u": 24.3,
       "height_u": 51.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "dash_back": {
       "index": 25,
@@ -606,7 +631,8 @@
       "reach_u": 16.8,
       "left_u": 9.5,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "hit_recoil": {
       "index": 26,
@@ -627,7 +653,8 @@
       "reach_u": 26.3,
       "left_u": 13.5,
       "height_u": 55.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "knockdown": {
       "index": 27,
@@ -648,7 +675,8 @@
       "reach_u": 22.8,
       "left_u": 33.7,
       "height_u": 17.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "jab": {
       "index": 28,
@@ -669,7 +697,8 @@
       "reach_u": 29.0,
       "left_u": 8.3,
       "height_u": 52.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "cross": {
       "index": 29,
@@ -690,7 +719,8 @@
       "reach_u": 31.0,
       "left_u": 10.5,
       "height_u": 51.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "uppercut": {
       "index": 30,
@@ -711,7 +741,8 @@
       "reach_u": 23.0,
       "left_u": 1.5,
       "height_u": 58.2,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "front_kick": {
       "index": 31,
@@ -732,7 +763,8 @@
       "reach_u": 34.0,
       "left_u": 7.8,
       "height_u": 53.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "low_sweep": {
       "index": 32,
@@ -753,7 +785,8 @@
       "reach_u": 35.0,
       "left_u": 9.7,
       "height_u": 35.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "air_kick": {
       "index": 33,
@@ -774,7 +807,8 @@
       "reach_u": 29.0,
       "left_u": 18.0,
       "height_u": 41.7,
-      "foot_y": -18
+      "foot_y": -18,
+      "page": 0
     },
     "angry_hook": {
       "index": 34,
@@ -795,7 +829,8 @@
       "reach_u": 33.0,
       "left_u": 5.2,
       "height_u": 52.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "victory": {
       "index": 35,
@@ -816,7 +851,8 @@
       "reach_u": 11.5,
       "left_u": 14.5,
       "height_u": 56.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_fwd_0": {
       "index": 36,
@@ -837,7 +873,8 @@
       "reach_u": 15.2,
       "left_u": 16.5,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_fwd_1": {
       "index": 37,
@@ -858,7 +895,8 @@
       "reach_u": 13.2,
       "left_u": 8.8,
       "height_u": 55.3,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_fwd_2": {
       "index": 38,
@@ -879,7 +917,8 @@
       "reach_u": 15.2,
       "left_u": 16.3,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_fwd_3": {
       "index": 39,
@@ -900,7 +939,8 @@
       "reach_u": 13.2,
       "left_u": 8.8,
       "height_u": 54.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_back_0": {
       "index": 40,
@@ -921,7 +961,8 @@
       "reach_u": 15.0,
       "left_u": 16.5,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_back_1": {
       "index": 41,
@@ -942,7 +983,8 @@
       "reach_u": 13.0,
       "left_u": 9.7,
       "height_u": 55.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_back_2": {
       "index": 42,
@@ -963,7 +1005,8 @@
       "reach_u": 15.5,
       "left_u": 18.0,
       "height_u": 54.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "walk_back_3": {
       "index": 43,
@@ -984,7 +1027,8 @@
       "reach_u": 13.2,
       "left_u": 9.2,
       "height_u": 54.3,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "parry_stance": {
       "index": 44,
@@ -1005,7 +1049,8 @@
       "reach_u": 17.8,
       "left_u": 16.5,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "wall_shove": {
       "index": 45,
@@ -1026,7 +1071,8 @@
       "reach_u": 33.0,
       "left_u": 14.3,
       "height_u": 53.3,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "storm_summon": {
       "index": 46,
@@ -1047,7 +1093,8 @@
       "reach_u": 6.3,
       "left_u": 23.7,
       "height_u": 62.2,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "pull_vortex": {
       "index": 47,
@@ -1068,7 +1115,8 @@
       "reach_u": 20.3,
       "left_u": 19.3,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "parry_counter": {
       "index": 48,
@@ -1089,7 +1137,8 @@
       "reach_u": 35.0,
       "left_u": 14.5,
       "height_u": 55.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "roundhouse_kick": {
       "index": 49,
@@ -1110,7 +1159,8 @@
       "reach_u": 34.0,
       "left_u": 16.7,
       "height_u": 57.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "crouch_jab": {
       "index": 50,
@@ -1131,7 +1181,8 @@
       "reach_u": 29.0,
       "left_u": 6.7,
       "height_u": 36.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "gale_dive": {
       "index": 51,
@@ -1152,7 +1203,8 @@
       "reach_u": 27.0,
       "left_u": 19.3,
       "height_u": 54.0,
-      "foot_y": -21
+      "foot_y": -21,
+      "page": 0
     },
     "body_lunge": {
       "index": 52,
@@ -1173,7 +1225,8 @@
       "reach_u": 32.0,
       "left_u": 14.3,
       "height_u": 52.3,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "grab_throw": {
       "index": 53,
@@ -1194,7 +1247,8 @@
       "reach_u": 28.0,
       "left_u": 18.3,
       "height_u": 52.2,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "windup_kick": {
       "index": 54,
@@ -1215,7 +1269,8 @@
       "reach_u": 16.8,
       "left_u": 10.3,
       "height_u": 56.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "windup_hook": {
       "index": 55,
@@ -1236,7 +1291,8 @@
       "reach_u": 20.2,
       "left_u": 19.2,
       "height_u": 54.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "hit_low": {
       "index": 56,
@@ -1257,7 +1313,8 @@
       "reach_u": 8.5,
       "left_u": 17.7,
       "height_u": 51.2,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "air_hit": {
       "index": 57,
@@ -1278,7 +1335,8 @@
       "reach_u": 22.2,
       "left_u": 16.2,
       "height_u": 53.8,
-      "foot_y": -24
+      "foot_y": -24,
+      "page": 0
     },
     "getup_rise": {
       "index": 58,
@@ -1299,7 +1357,8 @@
       "reach_u": 12.7,
       "left_u": 16.8,
       "height_u": 40.2,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "dizzy": {
       "index": 59,
@@ -1320,7 +1379,8 @@
       "reach_u": 18.0,
       "left_u": 10.8,
       "height_u": 55.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "block_impact": {
       "index": 60,
@@ -1341,7 +1401,8 @@
       "reach_u": 19.8,
       "left_u": 18.7,
       "height_u": 52.0,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "brake_stop": {
       "index": 61,
@@ -1362,7 +1423,8 @@
       "reach_u": 22.3,
       "left_u": 26.5,
       "height_u": 49.7,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "win_truck": {
       "index": 62,
@@ -1383,7 +1445,8 @@
       "reach_u": 12.7,
       "left_u": 10.3,
       "height_u": 56.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "win_storm": {
       "index": 63,
@@ -1404,12 +1467,13 @@
       "reach_u": 16.5,
       "left_u": 13.3,
       "height_u": 56.5,
-      "foot_y": 0
+      "foot_y": 0,
+      "page": 0
     },
     "win_wall": {
       "index": 64,
       "col": 0,
-      "row": 8,
+      "row": 0,
       "anchor": [
         216,
         408
@@ -1425,7 +1489,259 @@
       "reach_u": 11.5,
       "left_u": 14.2,
       "height_u": 56.5,
+      "foot_y": 0,
+      "page": 1
+    },
+    "air_punch_down": {
+      "index": 65,
+      "page": 1,
+      "col": 1,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -145,
+        -339
+      ],
+      "size": [
+        291,
+        323
+      ],
+      "foot_y": -17
+    },
+    "jab_chamber": {
+      "index": 66,
+      "page": 1,
+      "col": 2,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -126,
+        -335
+      ],
+      "size": [
+        253,
+        336
+      ],
+      "foot_y": 0
+    },
+    "cross_follow": {
+      "index": 67,
+      "page": 1,
+      "col": 3,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -150,
+        -335
+      ],
+      "size": [
+        301,
+        336
+      ],
+      "foot_y": 0
+    },
+    "sweep_wind": {
+      "index": 68,
+      "page": 1,
+      "col": 4,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -169,
+        -282
+      ],
+      "size": [
+        339,
+        283
+      ],
+      "foot_y": 0
+    },
+    "sweep_follow": {
+      "index": 69,
+      "page": 1,
+      "col": 5,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -150,
+        -282
+      ],
+      "size": [
+        302,
+        283
+      ],
+      "foot_y": 0
+    },
+    "air_kick_wind": {
+      "index": 70,
+      "page": 1,
+      "col": 6,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -120,
+        -339
+      ],
+      "size": [
+        242,
+        323
+      ],
+      "foot_y": -17
+    },
+    "hook_mid": {
+      "index": 71,
+      "page": 1,
+      "col": 7,
+      "row": 0,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -132,
+        -335
+      ],
+      "size": [
+        265,
+        336
+      ],
+      "foot_y": 0
+    },
+    "upper_coil": {
+      "index": 72,
+      "page": 1,
+      "col": 0,
+      "row": 1,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -126,
+        -302
+      ],
+      "size": [
+        254,
+        303
+      ],
+      "foot_y": 0
+    },
+    "kick_chamber_low": {
+      "index": 73,
+      "page": 1,
+      "col": 1,
+      "row": 1,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -89,
+        -335
+      ],
+      "size": [
+        179,
+        336
+      ],
+      "foot_y": 0
+    },
+    "kick_round_pivot": {
+      "index": 74,
+      "page": 1,
+      "col": 2,
+      "row": 1,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -127,
+        -336
+      ],
+      "size": [
+        256,
+        337
+      ],
+      "foot_y": 0
+    },
+    "heavy_wind": {
+      "index": 75,
+      "page": 1,
+      "col": 3,
+      "row": 1,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -122,
+        -335
+      ],
+      "size": [
+        245,
+        336
+      ],
+      "foot_y": 0
+    },
+    "heavy_follow": {
+      "index": 76,
+      "page": 1,
+      "col": 4,
+      "row": 1,
+      "anchor": [
+        216,
+        408
+      ],
+      "offset": [
+        -138,
+        -335
+      ],
+      "size": [
+        278,
+        336
+      ],
       "foot_y": 0
     }
-  }
+  },
+  "total_poses": 77,
+  "pages": [
+    {
+      "url": "mary-embrey-hd.webp",
+      "start": 0,
+      "count": 64,
+      "rows": 8,
+      "size": [
+        3456,
+        3456
+      ]
+    },
+    {
+      "url": "mary-embrey-hd-ext.webp",
+      "start": 64,
+      "count": 13,
+      "rows": 2,
+      "size": [
+        3456,
+        864
+      ]
+    }
+  ]
 }

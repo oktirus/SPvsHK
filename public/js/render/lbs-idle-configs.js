@@ -1,72 +1,14 @@
 // Декларативні конфіги безшовних 432×432 HD LBS idle-рогів для всіх 4 активних бійців SPvsHK.
 // Кожен боєць має власні некратні періоди дихання/тканини/ваги/моргання та точний P2-реколор.
 import { loadLbsIdleRig, drawLbsIdleRig, LBS_IDLE_CELL, LBS_IDLE_ANCHOR_X, LBS_IDLE_ANCHOR_Y } from './lbs-idle-core.js';
+import { recolorSupermanP2, recolorHancockP2, recolorSupergirlP2, recolorMaryP2 } from './p2-recolor.js';
 
 export { drawLbsIdleRig, LBS_IDLE_CELL, LBS_IDLE_ANCHOR_X, LBS_IDLE_ANCHOR_Y };
 
 const spriteUrl = (name) => new URL(`../../sprites/${name}`, import.meta.url).href;
 
-// ---- Точні P2-реколори (ідентичні відповідним атласам) ----
-function recolorSupermanP2(d) {
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    const br = b - r;
-    if (br <= 8) continue;
-    const w = Math.max(0, Math.min(1, (br - 8) / 26));
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    d[i] = Math.round(r + (lum * 0.44 - r) * w);
-    d[i + 1] = Math.round(g + (lum * 0.47 - g) * w);
-    d[i + 2] = Math.round(b + (lum * 0.56 - b) * w);
-  }
-}
-
-function recolorHancockP2(d) {
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-    const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-    if (mx < 34 || mn > 215) continue;
-    const wCloth = Math.max(0, Math.min(1, (20 - (r - b)) / 20));
-    if (wCloth <= 0.01) continue;
-    const k = wCloth * Math.max(0, Math.min(1, (215 - mn) / 50));
-    if (k <= 0.01) continue;
-    d[i] = Math.round(r * (1 - 0.32 * k));
-    d[i + 1] = Math.round(g * (1 - 0.12 * k));
-    d[i + 2] = Math.min(255, Math.round(b + (b * 0.34 + 34) * k));
-  }
-}
-
-function recolorSupergirlP2(d) {
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    const br = b - r;
-    if (br <= 10) continue;
-    const w = Math.max(0, Math.min(1, (br - 10) / 28));
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    d[i] = Math.round(r + (lum * 0.62 - r) * w);
-    d[i + 1] = Math.round(g + (lum * 0.56 - g) * w);
-    d[i + 2] = Math.round(b + (lum * 0.72 - b) * w);
-  }
-}
-
-function recolorMaryP2(d) {
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    if (b - r > 6) continue;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    const sat = (mx - mn) / (mx + 1e-5);
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    if (sat > 0.24 || lum < 24 || lum > 128) continue;
-    const w = Math.max(0, Math.min(1, (0.24 - sat) / 0.16));
-    d[i] = Math.round(r + (Math.min(255, lum * 1.48) - r) * w);
-    d[i + 1] = Math.round(g + (lum * 0.58 - g) * w);
-    d[i + 2] = Math.round(b + (lum * 0.70 - b) * w);
-  }
-}
+// Єдиний спільний P2-реколор із ./p2-recolor.js (V-10)
+function _noop() { /* legacy marker removed */ }
 
 export const LBS_IDLE_CONFIGS = {
   'superman-2025': {

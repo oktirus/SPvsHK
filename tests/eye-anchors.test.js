@@ -68,7 +68,7 @@ const isEyePixel = ([r, g, b, a]) => {
 };
 
 test('Усі координати очей у SM25_EYES (#20, #44, #60, #74, #75) реально лежать на зіницях із урахуванням зсуву +2 px у drawSuperman2025', () => {
-  const pngPath = new URL('../public/sprites/superman-2025.png', import.meta.url);
+  const pngPath = new URL('../docs/legacy-sprites/superman-2025.png', import.meta.url);
   const img = decodePngRgba(fs.readFileSync(pngPath));
   const ids = [20, 44, 60, 74, 75];
 

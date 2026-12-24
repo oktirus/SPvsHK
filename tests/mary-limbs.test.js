@@ -11,7 +11,9 @@ from pathlib import Path
 from PIL import Image
 
 data = json.loads(sys.stdin.read())
-im = Image.open(r'public/sprites/mary-embrey-hd.webp').convert('RGBA')
+im0 = Image.open(r'public/sprites/mary-embrey-hd.webp').convert('RGBA')
+im1 = Image.open(r'public/sprites/mary-embrey-hd-ext.webp').convert('RGBA')
+pages = [im0, im1]
 meta = json.loads(Path(r'public/sprites/mary-embrey-hd.json').read_text(encoding='utf-8'))
 by_idx = {p['index']: p for p in meta['poses'].values()}
 CELL = 432
@@ -26,6 +28,7 @@ for k, pt in data['limbs'].items():
     if not (0 <= px < CELL and 0 <= py < CELL):
         errors.append(f'#{idx} out of cell: ({px},{py})')
         continue
+    im = pages[p.get('page', 0)]
     a = im.getpixel((p['col']*CELL + px, p['row']*CELL + py))[3]
     if a < 100:
         errors.append(f'#{idx} transparent pixel ({px},{py}) alpha={a}')

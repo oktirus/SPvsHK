@@ -5,7 +5,7 @@ import { UI_COLORS } from './render/characters.js';
 import { Renderer, motionText } from './render/renderer.js';
 import { Lockstep } from './net/lockstep.js';
 import { makeAI } from './ai.js';
-import { initAudio, playEvents, setMuted, isMuted, startMusic, setMusicArena, sfx, audioStatus } from './audio.js';
+import { initAudio, playEvents, setMuted, isMuted, setVolumes, getVolumes, startMusic, setMusicArena, sfx, audioStatus } from './audio.js';
 import { createTouchPad } from './touch-pad.js';
 
 const $ = (id) => document.getElementById(id);
@@ -93,21 +93,55 @@ function pollGamepadSystem() {
 
   const openOverlay = [...document.querySelectorAll('.overlay')].find((o) => !o.classList.contains('hidden'));
   if (openOverlay) {
-    const btns = [...openOverlay.querySelectorAll('button')];
+    // U-6: лівий стік плавно прокручує довгий список «Прийоми та керування»
+    if (openOverlay.id === 'moves' && Math.abs(ax[1] || 0) > 0.35) {
+      openOverlay.scrollTop += (ax[1] || 0) * 18;
+    }
+    const btns = [...openOverlay.querySelectorAll('button')].filter((x) => !x.closest('.hidden'));
     if (!btns.length) return;
     let idx = btns.indexOf(document.activeElement);
     if (idx < 0) idx = 0;
     if (pressed & 1) { idx = (idx - 1 + btns.length) % btns.length; btns[idx].focus(); sfx('ui'); }
     else if (pressed & 2) { idx = (idx + 1) % btns.length; btns[idx].focus(); sfx('ui'); }
     else if (pressed & 4) { btns[idx].click(); }
-    else if ((pressed & 24) && openOverlay.id !== 'menu') { toMenu(); sfx('ui'); }
+    else if (pressed & 24) {
+      if (openOverlay.id === 'pause') { resumeGame(); sfx('ui'); }
+      else if (openOverlay.id === 'moves' && movesReturnTo === 'pause') { openPause(); sfx('ui'); }
+      else if (openOverlay.id !== 'menu') { toMenu(); sfx('ui'); }
+    }
   } else if (pressed & 16) {
-    toMenu(); sfx('ui');
+    openPause(); sfx('ui');
   }
 }
 
 // ---------- стан застосунку ----------
 const renderer = new Renderer($('game'));
+let pendingStart = null;
+
+function syncLoadingOverlay(st = renderer.getLoadState()) {
+  const fill = $('loadFill'), txt = $('loadingText'), row = $('loadRetryRow');
+  if (fill) fill.style.width = `${st.pct}%`;
+  if (txt) {
+    txt.textContent = st.failed.length
+      ? `Не вдалося завантажити ресурсів: ${st.failed.length}`
+      : `Завантаження ресурсів: ${st.done}/${st.total} (${st.pct}%)`;
+    txt.classList.toggle('err', st.failed.length > 0);
+  }
+  if (row) row.classList.toggle('hidden', st.failed.length === 0);
+  if (st.ready && pendingStart) {
+    const go = pendingStart; pendingStart = null;
+    go();
+  }
+}
+renderer.onLoadProgress = syncLoadingOverlay;
+
+function ensureLoadedThen(fn) {
+  const st = renderer.getLoadState();
+  if (st.ready) { fn(); return; }
+  pendingStart = fn;
+  syncLoadingOverlay(st);
+  show('loading');
+}
 const DUMMY_MODES = ['stand', 'block_stand', 'block_crouch', 'auto_block', 'jump'];
 const DUMMY_LABELS = {
   stand: 'Стоїть',
@@ -120,18 +154,83 @@ const DUMMY_LABELS = {
 const TOUCH_LABELS = { auto: 'авто', on: 'увімкнено', off: 'вимкнено' };
 const coarsePointer = () => Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
+const SETTINGS_KEY = 'svh_settings_v1';
+const AI_LEVELS = [
+  { skill: 0.35, label: 'легка' },
+  { skill: 0.60, label: 'середня' },
+  { skill: 0.90, label: 'важка' },
+];
+const TP_SIZES = [0.85, 1.0, 1.15];
+const TP_ALPHAS = [0.55, 0.78, 1.0];
+const prefersReduced = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch { return {}; }
+}
+const saved = loadSettings();
+
 const app = {
   mode: 'demo',        // demo | cpu | local | training | online
+  paused: false,
   S: newSession(), ai: [makeAI(0, 7), makeAI(1, 99)],
   net: null,           // { ws, ls, me, ping, started }
   acc: 0, last: performance.now(), sound: false,
   inputDevice: 'kbd',
-  touchCfg: 'auto',    // auto | on | off
+  touchCfg: ['auto', 'on', 'off'].includes(saved.touchCfg) ? saved.touchCfg : 'auto',
+  touchScale: TP_SIZES.includes(saved.touchScale) ? saved.touchScale : 1.0,
+  touchOpacity: TP_ALPHAS.includes(saved.touchOpacity) ? saved.touchOpacity : 1.0,
   touchSeen: coarsePointer(),
+  reducedFx: typeof saved.reducedFx === 'boolean' ? saved.reducedFx : prefersReduced(),
+  aiLevelIdx: Number.isInteger(saved.aiLevelIdx) && saved.aiLevelIdx >= 0 && saved.aiLevelIdx < AI_LEVELS.length ? saved.aiLevelIdx : 1,
+  rotateDismissed: false,
   audioStatus,
-  trainingCfg: { dummy: 'stand', regenMeter: true, showBoxes: true, showHistory: true, fatality: false },
+  trainingCfg: {
+    dummy: DUMMY_MODES.includes(saved.trainingCfg?.dummy) ? saved.trainingCfg.dummy : 'stand',
+    regenMeter: saved.trainingCfg?.regenMeter ?? true,
+    showBoxes: saved.trainingCfg?.showBoxes ?? true,
+    showHistory: saved.trainingCfg?.showHistory ?? true,
+    fatality: false,
+  },
   inputHistory: [],
 };
+let movesReturnTo = 'menu';
+if (saved.muted) setMuted(true);
+setVolumes({
+  bgm: typeof saved.bgmVol === 'number' ? saved.bgmVol : 1,
+  voice: typeof saved.voiceVol === 'number' ? saved.voiceVol : 1,
+  sfx: typeof saved.sfxVol === 'number' ? saved.sfxVol : 1,
+});
+function saveSettings() {
+  try {
+    const v = getVolumes();
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      muted: isMuted(), bgmVol: v.bgm, voiceVol: v.voice, sfxVol: v.sfx,
+      touchCfg: app.touchCfg, touchScale: app.touchScale, touchOpacity: app.touchOpacity,
+      reducedFx: app.reducedFx, aiLevelIdx: app.aiLevelIdx,
+      trainingCfg: {
+        dummy: app.trainingCfg.dummy, regenMeter: app.trainingCfg.regenMeter,
+        showBoxes: app.trainingCfg.showBoxes, showHistory: app.trainingCfg.showHistory,
+      },
+    }));
+  } catch { /* приватний режим або квота */ }
+}
+function syncSettingsUI() {
+  const mTxt = isMuted() ? 'вимкнено' : 'увімкнено';
+  if ($('mute')) $('mute').textContent = mTxt;
+  if ($('mutePause')) $('mutePause').textContent = mTxt;
+  if ($('aiSkill')) $('aiSkill').textContent = AI_LEVELS[app.aiLevelIdx].label;
+  const fxTxt = app.reducedFx ? 'менше' : 'повні';
+  if ($('fxToggle')) $('fxToggle').textContent = fxTxt;
+  if ($('fxTogglePause')) $('fxTogglePause').textContent = fxTxt;
+  if ($('touchSize')) $('touchSize').textContent = `${Math.round(app.touchScale * 100)}%`;
+  if ($('touchAlpha')) $('touchAlpha').textContent = `${Math.round(app.touchOpacity * 100)}%`;
+  const v = getVolumes();
+  if ($('volBgm')) $('volBgm').value = String(Math.round(v.bgm * 100));
+  if ($('volVoice')) $('volVoice').value = String(Math.round(v.voice * 100));
+  if ($('volSfx')) $('volSfx').value = String(Math.round(v.sfx * 100));
+  document.documentElement.style.setProperty('--tp-scale', String(app.touchScale));
+  document.documentElement.style.setProperty('--tp-opacity', String(app.touchOpacity));
+}
 let lastHistKey = '';
 window.__game = app; // зручно для налагодження й автотестів у браузері
 
@@ -181,7 +280,8 @@ const touchPad = createTouchPad($('xboxTouchPad'), {
     startMusic(app.S?.arena ?? 0);
   },
   onMenu: () => {
-    if (app.mode !== 'demo' || $('menu').classList.contains('hidden')) toMenu();
+    if (app.mode !== 'demo') openPause();
+    else if ($('menu').classList.contains('hidden')) toMenu();
     sfx('ui');
   },
 });
@@ -205,6 +305,9 @@ function syncTouchPad() {
   if (toggleBtn) toggleBtn.textContent = TOUCH_LABELS[app.touchCfg];
   const overlayOpen = [...document.querySelectorAll('.overlay')].some((o) => !o.classList.contains('hidden'));
   $('hint')?.classList.toggle('hidden', overlayOpen || showPad);
+  // U-2: підказка повороту в портретному режимі на мобільних екранах під час гри
+  const portraitMobile = window.innerHeight > window.innerWidth && window.innerWidth <= 720 && app.mode !== 'demo' && !overlayOpen;
+  $('rotateHint')?.classList.toggle('hidden', !portraitMobile || app.rotateDismissed);
 }
 
 function syncPracticeBar() {
@@ -235,16 +338,36 @@ function startDemo() {
 }
 
 function startLocal(mode) {
-  closeNet();
-  app.mode = mode; app.S = newSession();
-  app.ai = [null, makeAI(1, (Math.random() * 1e9) | 0, 0.6)];
-  app.inputHistory = []; lastHistKey = '';
-  if (mode === 'training') {
-    enableTraining(app.S, { regenMeter: app.trainingCfg.regenMeter, autoHeal: true, fatality: app.trainingCfg.fatality });
-  }
-  app.sound = true; app.acc = 0; setMusicArena(app.S.arena); renderer.reset();
+  ensureLoadedThen(() => {
+    closeNet();
+    app.mode = mode; app.paused = false; app.S = newSession();
+    const skill = AI_LEVELS[app.aiLevelIdx].skill;
+    app.ai = [null, makeAI(1, (Math.random() * 1e9) | 0, skill)];
+    app.inputHistory = []; lastHistKey = '';
+    if (mode === 'training') {
+      enableTraining(app.S, { regenMeter: app.trainingCfg.regenMeter, autoHeal: true, fatality: app.trainingCfg.fatality });
+    }
+    app.sound = true; app.acc = 0; setMusicArena(app.S.arena); renderer.reset();
+    show(null);
+    syncPracticeBar();
+  });
+}
+
+function openPause() {
+  if (app.mode === 'demo') { toMenu(); return; }
+  app.paused = app.mode !== 'online';
+  $('quitConfirm')?.classList.add('hidden');
+  $('pauseNote')?.classList.toggle('hidden', app.mode !== 'online');
+  syncSettingsUI();
+  clearKeys();
+  touchPad.clear();
+  show('pause');
+}
+
+function resumeGame() {
+  app.paused = false;
+  app.last = performance.now();
   show(null);
-  syncPracticeBar();
 }
 
 function show(id) {
@@ -257,7 +380,7 @@ function show(id) {
 
 function notice(title, text) { $('noticeTitle').textContent = title; $('noticeText').textContent = text; show('notice'); }
 
-function toMenu() { taps.clear(); touchPad.clear(); closeNet(); startDemo(); show('menu'); refreshScore(); }
+function toMenu() { pendingStart = null; app.paused = false; taps.clear(); touchPad.clear(); closeNet(); startDemo(); show('menu'); refreshScore(); syncSettingsUI(); }
 
 // ---------- онлайн ----------
 function closeNet() {
@@ -309,7 +432,7 @@ function openNet(onOpen) {
       case 'ping': if (Number.isInteger(m.ts)) send({ t: 'pong', ts: m.ts }); break;
       case 'pong': if (Number.isInteger(m.ts)) { const rtt = Math.max(0, Math.round(performance.now()) - m.ts); if (rtt < 5000) { n.rtts.push(rtt); if (n.rtts.length > 9) n.rtts.shift(); n.ping = rtt; } } break;
       case 'left': if (n.started || n.me >= 0) { closeNet(); startDemo(); notice('Суперник вийшов', 'Другий гравець залишив матч.'); } break;
-      case 'i': case 'h': if (n.ls) n.ls.recv(m); break;
+      case 'i': case 'h': case 'd': if (n.ls) n.ls.recv(m); break;
       default: break;
     }
   };
@@ -321,9 +444,23 @@ function beginOnline(n, delay) {
   clearInterval(n.pingTimer);
   n.pingTimer = setInterval(() => n.send({ t: 'ping', ts: Math.round(performance.now()) }), 2000);
   app.mode = 'online'; app.S = newSession(); app.sound = true; app.acc = 0; setMusicArena(app.S.arena); renderer.reset();
+  let lastRound = app.S.round;
   n.ls = new Lockstep({
     me: n.me, delay, send: n.send, S: app.S, step, hash: hashState,
-    onStep: (S) => { renderer.handleEvents(S); if (app.sound) playEvents(S, CHARS); },
+    onStep: (S) => {
+      renderer.handleEvents(S);
+      if (app.sound) playEvents(S, CHARS);
+      // N-4: переузгодження online delay між раундами на основі свіжих RTT
+      if (n.me === 0 && S.ph === 'intro' && S.round !== lastRound) {
+        lastRound = S.round;
+        const r = n.rtts.slice().sort((a, b) => a - b);
+        if (r.length) {
+          const d = Math.max(3, Math.min(10, Math.ceil(r[r.length >> 1] / 2 / TICK) + 2));
+          const f = n.ls.simF + 24;
+          if (n.ls.proposeDelay(f, d)) n.send({ t: 'd', f, d });
+        }
+      }
+    },
     onDesync: (f) => { closeNet(); startDemo(); notice('Розсинхронізація', `Стан гри у гравців розійшовся (кадр ${f}). Матч зупинено — створіть кімнату ще раз.`); },
   });
   n.ls.start();
@@ -400,7 +537,7 @@ function buildMoves() {
 // ---------- ігровий цикл ----------
 function metaFor() {
   const isPad = app.inputDevice === 'pad';
-  const m = { mode: app.mode, me: -1, waiting: false, ping: null, inputDevice: app.inputDevice };
+  const m = { mode: app.mode, me: -1, waiting: false, ping: null, inputDevice: app.inputDevice, reducedFx: app.reducedFx, paused: app.paused };
   if (app.mode === 'cpu') {
     m.labels = ['ВИ', 'КОМП’ЮТЕР'];
     m.hint = isPad ? '◄ ► / Стік — вибір героя · A / X — підтвердити' : 'A / D — вибір героя · J — підтвердити';
@@ -478,13 +615,16 @@ function recordInputHistory(S, mask) {
 }
 
 function tick() {
+  if (app.paused) return;
   const S = app.S;
   const touchInput = touchPad.sample(S.ph);
   if (app.mode === 'online') {
     const ls = app.net?.ls;
     if (ls) {
       const before = ls.localF;
-      ls.tick(keyBits(KEYS.solo) | padBits(0, S.ph) | touchInput);
+      // Коли меню паузи відкрито поверх онлайну — не надсилаємо клавіш
+      const localMask = $('pause')?.classList.contains('hidden') ? (keyBits(KEYS.solo) | padBits(0, S.ph) | touchInput) : 0;
+      ls.tick(localMask);
       if (ls.localF !== before) taps.clear();
     }
     return;
@@ -511,7 +651,7 @@ function pump(now) {
   if (dt > 250) dt = 250; // довга пауза — не намагаємося «наздогнати» хвилини
   app.acc += dt;
   let n = 0;
-  while (app.acc >= TICK && n < 5) { tick(); app.acc -= TICK; n++; }
+  while (app.acc >= TICK - 1 && n < 5) { tick(); app.acc -= TICK; n++; }
   if (n === 5) app.acc = 0;
   return n;
 }
@@ -535,7 +675,17 @@ try {
 // ---------- події інтерфейсу ----------
 window.addEventListener('keydown', (e) => {
   const typing = e.target instanceof HTMLInputElement;
-  if (e.code === 'Escape') { setInputDevice('kbd'); if (app.mode !== 'demo' || $('menu').classList.contains('hidden')) toMenu(); e.preventDefault(); return; }
+  if (e.code === 'Escape') {
+    setInputDevice('kbd');
+    const pauseOpen = !$('pause')?.classList.contains('hidden');
+    const movesOpen = !$('moves')?.classList.contains('hidden');
+    if (pauseOpen) resumeGame();
+    else if (movesOpen && movesReturnTo === 'pause') openPause();
+    else if (app.mode !== 'demo') openPause();
+    else if ($('menu').classList.contains('hidden')) toMenu();
+    e.preventDefault();
+    return;
+  }
   if (app.mode === 'training' && e.code === 'Backspace' && !typing && $('menu').classList.contains('hidden')) {
     resetTraining(app.S, app.trainingCfg.fatality);
     app.inputHistory = []; lastHistKey = ''; renderer.reset();
@@ -596,19 +746,62 @@ document.addEventListener('click', (e) => {
     case 'training': startLocal('training'); break;
     case 'host': hostRoom(); break;
     case 'join': joinRoom(''); break;
-    case 'moves': buildMoves(); show('moves'); break;
+    case 'moves': movesReturnTo = 'menu'; buildMoves(); show('moves'); break;
+    case 'movesFromPause': movesReturnTo = 'pause'; buildMoves(); show('moves'); break;
+    case 'movesBack': if (movesReturnTo === 'pause') openPause(); else toMenu(); break;
+    case 'resume': resumeGame(); break;
+    case 'quitAsk': $('quitConfirm')?.classList.remove('hidden'); $('quitConfirm')?.querySelector('button')?.focus(); break;
+    case 'quitCancel': $('quitConfirm')?.classList.add('hidden'); break;
+    case 'quitYes': toMenu(); break;
     case 'back': toMenu(); break;
     default: break;
   }
   if (b.id === 'joinGo') doJoin();
-  if (b.id === 'mute') { setMuted(!isMuted()); b.textContent = isMuted() ? 'вимкнено' : 'увімкнено'; }
+  if (b.id === 'loadRetry') { renderer.retryFailedLoads(); syncLoadingOverlay(); }
+  if (b.id === 'mute' || b.id === 'mutePause') { setMuted(!isMuted()); syncSettingsUI(); saveSettings(); }
+  if (b.id === 'fxToggle' || b.id === 'fxTogglePause') { app.reducedFx = !app.reducedFx; syncSettingsUI(); saveSettings(); }
+  if (b.id === 'aiSkill') { app.aiLevelIdx = (app.aiLevelIdx + 1) % AI_LEVELS.length; syncSettingsUI(); saveSettings(); }
+  if (b.id === 'touchSize') { app.touchScale = TP_SIZES[(TP_SIZES.indexOf(app.touchScale) + 1) % TP_SIZES.length]; syncSettingsUI(); saveSettings(); }
+  if (b.id === 'touchAlpha') { app.touchOpacity = TP_ALPHAS[(TP_ALPHAS.indexOf(app.touchOpacity) + 1) % TP_ALPHAS.length]; syncSettingsUI(); saveSettings(); }
   if (b.id === 'touchToggle') {
     const order = ['auto', 'on', 'off'];
     app.touchCfg = order[(order.indexOf(app.touchCfg) + 1) % order.length];
+    syncTouchPad(); saveSettings();
+  }
+  if (b.id === 'rotateDismiss') { app.rotateDismissed = true; syncTouchPad(); }
+  if (b.id === 'fsBtn') {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    screen.orientation?.lock?.('landscape').catch(() => {});
+    app.rotateDismissed = true;
     syncTouchPad();
   }
-  if (b.id === 'copyLink' && navigator.clipboard) navigator.clipboard.writeText($('roomLink').textContent).then(() => { b.textContent = 'скопійовано'; }, () => {});
+  if (b.id === 'copyLink') {
+    const url = $('roomLink').textContent;
+    const fallbackCopy = () => {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents($('roomLink'));
+        const sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(range);
+        const ok = document.execCommand?.('copy');
+        b.textContent = ok ? 'скопійовано' : 'виділено (Ctrl+C)';
+      } catch {
+        b.textContent = 'скопіюйте вручну';
+      }
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => { b.textContent = 'скопійовано'; }, fallbackCopy);
+    else fallbackCopy();
+  }
 });
+
+document.addEventListener('input', (e) => {
+  const id = e.target?.id;
+  if (id === 'volBgm') { setVolumes({ bgm: Number(e.target.value) / 100 }); saveSettings(); }
+  else if (id === 'volVoice') { setVolumes({ voice: Number(e.target.value) / 100 }); saveSettings(); }
+  else if (id === 'volSfx') { setVolumes({ sfx: Number(e.target.value) / 100 }); saveSettings(); }
+});
+
+syncSettingsUI();
 
 window.addEventListener('touchstart', () => {
   if (!app.touchSeen) { app.touchSeen = true; syncTouchPad(); }

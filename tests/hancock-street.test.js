@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { step, BTN } from '../public/js/sim/core.js';
 import { CHARS, COMBOS, ROSTER } from '../public/js/sim/data.js';
 import {
-  STREET_CELL, STREET_COLS, STREET_ROWS, STREET_POSES,
+  STREET_CELL, STREET_COLS, STREET_ROWS, STREET_POSES, STREET_HD_POSES,
   streetHancockFrame, drawStreetHancock,
 } from '../public/js/render/hancock-street-atlas.js';
 import { PixBuf } from '../public/js/render/pixel.js';
@@ -54,24 +54,23 @@ test('Атлас Хенкока 4 V2 існує (2880×2592 PNG), покрива
   const used = new Set();
   const sample = (f, time = f.t, landed = false) => {
     const id = streetHancockFrame({ ch: 1, face: 1, rt: -1, ...f }, time, landed);
-    assert.ok(Number.isInteger(id) && id >= 0 && id < STREET_POSES, `invalid frame ${id}`);
+    assert.ok(Number.isInteger(id) && id >= 0 && id < STREET_HD_POSES, `invalid frame ${id}`);
     used.add(id);
     return id;
   };
 
-  // Короткий крок уперед — вертикальна бойова хода 36..39; тривалий рух — 12f спринт 0..11
-  const walkShort = new Set();
-  for (let t = 0; t < 22; t++) walkShort.add(sample({ st: 'walk', t, vx: 1.1, face: 1 }));
-  assert.deepEqual([...walkShort].sort((a, b) => a - b), [36, 37, 38, 39]);
+  // M-1/M-2: хода вперед (#36/#82/#38/#39) і відступ (#87/#41/#88/#43) без спринту; ривок — 0..11 + гальмування #76
+  const walkFwd = new Set();
+  for (let t = 0; t < 64; t++) walkFwd.add(sample({ st: 'walk', t, vx: 1.1, face: 1 }));
+  assert.deepEqual([...walkFwd].sort((a, b) => a - b), [36, 38, 39, 82]);
 
-  const runSustained = new Set();
-  for (let t = 22; t < 64; t++) runSustained.add(sample({ st: 'walk', t, vx: 1.1, face: 1 }));
-  assert.equal(runSustained.size, 12, 'Тривалий рух уперед має проходити всі 12 фаз спринту');
-
-  // Відступ назад — виключно вертикальна бойова хода назад 40..43 (жодного реверсу спринту!)
   const walkBack = new Set();
-  for (let t = 0; t < 60; t++) walkBack.add(sample({ st: 'walk', t, vx: -0.9, face: 1 }));
-  assert.deepEqual([...walkBack].sort((a, b) => a - b), [40, 41, 42, 43]);
+  for (let t = 0; t < 72; t++) walkBack.add(sample({ st: 'walk', t, vx: -0.9, face: 1 }));
+  assert.deepEqual([...walkBack].sort((a, b) => a - b), [41, 43, 87, 88]);
+
+  assert.equal(sample({ st: 'dash', t: 10, dd: 1, face: 1 }), 76);
+  assert.equal(sample({ st: 'dash', t: 13, dd: 1, face: 1 }), 14);
+  assert.equal(sample({ st: 'drive', t: 4, face: 1 }), 44);
 
   // Перевіряємо всі 17 прийомів: зміна кадру на першому активному такті su
   for (const [mv, m] of Object.entries(CHARS[1].moves)) {

@@ -10,14 +10,20 @@
 // 60..67 — Wave 2 розширення: heat_vision_up, win_redsun, win_ice, win_sun, grab_clinch, air_punch_down, brake_stop, block_impact.
 // 68..79 — 12-кадровий повітряний захват (Pose-Guided Split-Row): lunge, clinch2, coil, takeoff, rise, hover_lock,
 //          laser_wind, laser_fire, overhead, slam_down, slam_end, land.
+// 80..91 — Issue #13 проміжні бойові пози HD (Native RGBA 1344×756 -> 432×432 WebP): jab_chamber, cross_follow, hook_mid,
+//          upper_coil, kick_chamber_low, kick_round_pivot, sweep_wind, sweep_follow, krypton_wind, krypton_follow, air_kick_wind, flight_brake.
+import { mv } from '../sim/core.js';
 import { CHARS } from '../sim/data.js';
 import { DETAIL, SPR_OX, SPR_OY } from './pixel.js';
+import { loadMultiHdAtlas } from './hd-atlas.js';
+import { recolorSupermanP2 } from './p2-recolor.js';
 
 export const SM25_CELL = 288;
 export const SM25_COLS = 10;
 export const SM25_ROWS = 8;
 export const SM25_STRIDE = SM25_CELL * SM25_COLS;
 export const SM25_POSES = 80;
+export const SM25_HD_POSES = 92;
 const ANCHOR_X = 144;
 const ANCHOR_Y = 272;
 
@@ -59,7 +65,7 @@ export const SM25_EYES = {
 };
 export const SM25_GRAB_EYES = SM25_EYES;
 
-function sm25Retreat(id) {
+export function sm25Retreat(id) {
   return id === 31 || id === 32 || id === 33 || id === 49 ? 4
     : id === 28 || id === 29 || id === 34 || id === 50 || id === 52 ? 2 : 0;
 }
@@ -81,32 +87,32 @@ export function sm25StrikePoint(f, worldX, gap = Infinity) {
   return sm25LimbPoint(clip[1], f, worldX, gap);
 }
 
-// [замах, контакт, повернення] для всіх 17 прийомів CHARS[0].moves.
+// [замах, контакт, повернення] для всіх 17 прийомів CHARS[0].moves (із 12 проміжними позами #80..#91, Issue #13!).
 const clips = {
-  z_p:     [[12],       28, [13, 12]],       // Джеб
-  z_p2:    [[55],       29, [14, 12]],       // Крос
-  z_k:     [[54, 54],   31, [54, 12]],       // Прямий ногою (підйом коліна -> удар -> повернення)
-  z_k2:    [[54, 54],   49, [54, 12]],       // Кругова нога
-  z_h:     [[55, 55],   34, [14, 12]],       // Сталевий хук
-  z_h2:    [[55, 23],   52, [15, 12]],       // Удар Криптону
+  z_p:     [[80],       28, [13, 12]],       // Джеб
+  z_p2:    [[80, 55],   29, [81, 14, 12]],   // Крос
+  z_k:     [[84, 84],   31, [84, 12]],       // Прямий ногою (окремий підйом коліна #84!)
+  z_k2:    [[85, 85],   49, [85, 12]],       // Кругова нога (окремий розворот #85!)
+  z_h:     [[55, 82],   34, [14, 12]],       // Сталевий хук (проміжний дуговий мах #82!)
+  z_h2:    [[88, 23],   52, [89, 15, 12]],   // Удар Криптону (надголовий замах #88 + досилка #89!)
   z_cp:    [[18],       50, [18]],           // Чесний низький джеб (<= 36u)
-  z_ck:    [[18, 17],   32, [18]],           // Підсічка
-  z_ch:    [[18, 23],   30, [14, 12]],       // Аперкот
+  z_ck:    [[18, 86],   32, [87, 18]],       // Підсічка (замах #86 + повернення #87!)
+  z_ch:    [[18, 83],   30, [14, 12]],       // Аперкот (глибока пружина #83!)
   z_jp:    [[21],       65, [22]],           // Удар у стрибку зверху вниз (air_punch_down)
-  z_jk:    [[21],       33, [22]],           // Нога у стрибку
+  z_jk:    [[90],       33, [22]],           // Нога у стрибку (групування #90!)
   z_throw: [[64],       53, [14, 12]],       // Захват за плечі -> кидок
   z_frost: [[16, 17],   45, [13, 12]],       // Крижане дихання (частинки малює рендерер)
   z_spear: [[16, 12],   44, [13, 12]],       // Тепловий зір (промінь малює рендерер)
-  z_comet: [[23, 24],   46, [22, 23, 12]],   // Надзвуковий політ
+  z_comet: [[23, 24],   46, [91, 23, 12]],   // Надзвуковий політ (гальмування #91!)
   z_zenith:[[18, 23],   47, [22, 23, 12]],   // Зліт
-  z_dive:  [[21],       48, [23, 17, 12]],   // Пікірування
+  z_dive:  [[21],       48, [91, 17, 12]],   // Пікірування (тормоз #91!)
 };
 
 const sample = (frames, t, length) =>
   frames[Math.min(frames.length - 1, Math.floor((t * frames.length) / Math.max(1, length)))];
 
 function attackFrame(f) {
-  const m = CHARS[f.ch].moves[f.mv];
+  const m = mv(f);
   const [wind, contact, recover] = clips[f.mv] || [[12], 28, [12]];
   if (f.rt >= 0) return sample(recover, f.rt, m.rc);
   if (f.t < m.su) return sample(wind, f.t, m.su);
@@ -122,21 +128,17 @@ export function superman2025Frame(f, time, landed = false, variant = 0, braking 
       if (braking && t < 7) return 66;
       return 12 + (Math.floor(time / 9) % 4);
     case 'walk': {
-      // Відступ назад — біомеханічний 4-кадровий крок назад (40..43) із чітким перенесенням ноги.
+      // Відступ назад — біомеханічний 4-кадровий крок назад (40..43), крок уперед (36..39) без спринту на швидкості ходи.
       if (f.vx * f.face < 0) {
-        return 40 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
+        return 40 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 10.5) % 4);
       }
-      // Коротке зближення — вертикальний бойовий крок уперед (36..39); тривалий біг (t >= 22) — 12f Split-Row спринт (0..11).
-      if (t < 22) {
-        return 36 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
-      }
-      return Math.floor(((t - 22) * Math.max(1.0, Math.abs(f.vx))) / 3) % 12;
+      return 36 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 10.5) % 4);
     }
     case 'dash':
-      if (f.dd < 0) return 25;
+      if (f.dd < 0) return t < 11 ? 25 : 14;
       if (t === 0) return 24;
-      if (t < 13) return (t - 1) % 12;
-      return 23;
+      if (t < 10) return Math.floor((t - 1) * CHARS[f.ch].dashV / 7) % 12;
+      return t < 13 ? 66 : 14;
     case 'block':
       return f.bc ? 19 : 16;
     case 'bstun':
@@ -178,7 +180,7 @@ export function superman2025Frame(f, time, landed = false, variant = 0, braking 
     case 'grab_vic':
       return t < 18 ? 26 : t < 48 ? 57 : 27;
     case 'drive':
-      return t < 11 ? 49 : t < 18 ? 29 : 12;
+      return t < 11 ? 24 : t < 18 ? 29 : 12;
     case 'ultra_try':
       return t < 7 ? 14 : t < 17 ? 31 : 12;
     case 'ultra_att':
@@ -196,6 +198,17 @@ export function superman2025Frame(f, time, landed = false, variant = 0, braking 
     default:
       return 12;
   }
+}
+
+export function loadSuperman2025Hd() {
+  return loadMultiHdAtlas(
+    [
+      new URL('../../sprites/superman-2025-hd.webp', import.meta.url).href,
+      new URL('../../sprites/superman-2025-hd-ext.webp', import.meta.url).href,
+    ],
+    new URL('../../sprites/superman-2025-hd.json', import.meta.url).href,
+    recolorSupermanP2,
+  );
 }
 
 export async function loadSuperman2025() {

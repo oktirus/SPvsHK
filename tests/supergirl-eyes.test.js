@@ -17,7 +17,9 @@ import json, sys
 from PIL import Image
 data = json.loads(sys.argv[1])
 meta = json.load(open('${jsonPath}', encoding='utf-8'))
-im = Image.open('${webpPath}').convert('RGBA')
+im0 = Image.open('${webpPath}').convert('RGBA')
+im1 = Image.open('public/sprites/supergirl-2026-hd-ext.webp').convert('RGBA')
+pages = [im0, im1]
 cw, ch = meta['cell']; cols = meta['cols']
 by_idx = {v['index']: v for v in meta['poses'].values()}
 errs = []
@@ -26,7 +28,9 @@ def sample(idx, ux, uy):
     ax, ay = info['anchor']
     px = round(ax + ux * 6.0)
     py = round(ay - uy * 6.0)
-    cell = im.crop(((idx % cols) * cw, (idx // cols) * ch, (idx % cols + 1) * cw, (idx // cols + 1) * ch))
+    im = pages[info.get('page', 0)]
+    c, r = info['col'], info['row']
+    cell = im.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch))
     return px, py, cell.getpixel((px, py))
 for k, e in data['eyes'].items():
     idx = int(k)

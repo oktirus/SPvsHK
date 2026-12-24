@@ -83,6 +83,44 @@ test('lockstep: підмінений ввід виявляється як роз
   assert.ok(desync[0] !== null || desync[1] !== null, 'розсинхронізацію мало бути виявлено');
 });
 
+test('lockstep: N-4 динамічне переузгодження delay між раундами не порушує синхронізацію', () => {
+  const wire = [[], []];
+  const hashes = [[], []], desync = [null, null];
+  let now = 0;
+  const mk = (me) => new Lockstep({
+    me, delay: 4, S: newSession(), step, hash: hashState,
+    send: (m) => wire[1 - me].push({ due: now + 1, m: JSON.parse(JSON.stringify(m)) }),
+    onStep: (S) => hashes[me].push(hashState(S)),
+    onDesync: (f) => { desync[me] = f; },
+  });
+  const A = mk(0), B = mk(1);
+  A.start(); B.start();
+  let switched = false;
+  for (now = 0; now < 1200; now++) {
+    for (const [i, c] of [[0, A], [1, B]]) {
+      while (wire[i].length && wire[i][0].due <= now) c.recv(wire[i].shift().m);
+    }
+    if (!switched && now === 400) {
+      switched = true;
+      const f = A.simF + 24;
+      assert.equal(A.proposeDelay(f, 7), true);
+      A.send({ t: 'd', f, d: 7 });
+    }
+    A.tick(now % 7 === 0 ? BTN.R : 0);
+    B.tick(now % 9 === 0 ? BTN.P : 0);
+  }
+  assert.equal(A.delay, 7);
+  assert.equal(B.delay, 7);
+  // Некоректні повідомлення зміни delay ігноруються
+  B.recv({ t: 'd', f: B.simF - 1, d: 9 });
+  B.recv({ t: 'd', f: B.simF + 20, d: 99 });
+  assert.equal(B.pendingDelay, null);
+  const n = Math.min(hashes[0].length, hashes[1].length);
+  assert.ok(n > 1000, `кадрів: ${n}`);
+  for (let i = 0; i < n; i++) assert.equal(hashes[0][i], hashes[1][i], `кадр ${i}`);
+  assert.equal(desync[0], null); assert.equal(desync[1], null);
+});
+
 test('lockstep: сміття з мережі ігнорується', () => {
   const L = new Lockstep({ me: 0, delay: 3, S: newSession(), step, hash: hashState, send: () => {} });
   L.start();
@@ -152,12 +190,63 @@ test('сервер: кімната, приєднання, пересилання
   }
 });
 
+test('сервер: ETag 304 (N-3), ліміт ping (N-2) і відхилений сокет із великим кадром не валить процес (N-1)', async () => {
+  const server = createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const opened = [];
+  try {
+    // N-3: ETag + 304 Not Modified
+    const r1 = await fetch(`http://127.0.0.1:${port}/js/sim/core.js`);
+    assert.equal(r1.status, 200);
+    const etag = r1.headers.get('etag');
+    assert.ok(etag, 'ETag має бути встановлений');
+    const r2 = await fetch(`http://127.0.0.1:${port}/js/sim/core.js`, { headers: { 'If-None-Match': etag } });
+    assert.equal(r2.status, 304);
+
+    // N-2: ліміт пересилання ping <= 20/с
+    const a = await client(port), b = await client(port);
+    opened.push(a.ws, b.ws);
+    a.send({ t: 'create' });
+    b.send({ t: 'join', code: (await a.next()).code });
+    await a.next(); await b.next();
+    let gotPings = 0;
+    b.ws.on('message', (d) => { if (JSON.parse(d.toString()).t === 'ping') gotPings++; });
+    for (let i = 0; i < 60; i++) a.send({ t: 'ping', ts: i });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(gotPings <= 20, `очікувано <= 20 ping/с, отримано ${gotPings}`);
+
+    // N-1: забиваємо ліміт MAX_CONN_PER_IP=64 і шлемо завеликий кадр на 65-й сокет
+    const extras = await Promise.all(Array.from({ length: 63 }, () => new Promise((res) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      ws.on('error', () => {});
+      ws.on('open', () => res(ws));
+      ws.on('close', () => res(ws));
+    })));
+    opened.push(...extras);
+    await new Promise((res) => {
+      const bad = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      bad.on('error', () => {});
+      bad.on('open', () => { try { bad.send('x'.repeat(1024)); } catch {} });
+      bad.on('close', () => res());
+      setTimeout(res, 500);
+    });
+    // Сервер має лишитись живим і відповідати!
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/score`)).status, 200);
+  } finally {
+    for (const ws of opened) { try { ws.terminate(); } catch {} }
+    for (const c of server.wss.clients) c.terminate();
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+});
+
 test('серверний рахунок спільний для кімнат і зберігається після перезапуску', { timeout: 25000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'svh-score-'));
   const scoreFile = join(dir, 'online-score.json');
   let server;
   const boot = async () => {
-    server = createServer({ scoreFile });
+    server = createServer({ scoreFile, antiSpeedhack: false });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     return server.address().port;
   };
@@ -223,6 +312,45 @@ test('серверний рахунок спільний для кімнат і 
     await play(port, 1, [1, 1]);
   } finally {
     if (server) await stop();
+    await rm(scoreFile, { force: true });
+    await rmdir(dir);
+  }
+});
+
+test('сервер: N-5 анти-спідхак не нараховує рахунок за прискорені кадри', { timeout: 15000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'svh-n5-'));
+  const scoreFile = join(dir, 'score.json');
+  const server = createServer({ scoreFile, antiSpeedhack: true });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  try {
+    const clients = await Promise.all([client(port), client(port)]);
+    const [a, b] = clients;
+    a.send({ t: 'create' });
+    b.send({ t: 'join', code: (await a.next()).code });
+    await Promise.all(clients.map((c) => c.next()));
+    const game = newSession();
+    for (let f = 0; game.ph !== 'matchEnd'; f++) {
+      assert.ok(f < 2200, 'сценарій має завершити матч');
+      const bits = [0, 0];
+      if (f === 5) bits.fill(BTN.P);
+      if (game.ph === 'fight') {
+        const [fighter, rival] = [game.F[0], game.F[1]];
+        bits[0] = Math.abs(fighter.x - rival.x) > 22
+          ? (fighter.x < rival.x ? BTN.R : BTN.L) : (f % 2 ? BTN.H : 0);
+      }
+      if (game.ph === 'finish' && f % 2) bits[0] = BTN.FIN_H;
+      step(game, ...bits);
+      for (const [i, c] of clients.entries()) c.send({ t: 'i', f, b: bits[i] });
+    }
+    await new Promise((r) => setTimeout(r, 120));
+    const score = await (await fetch(`http://127.0.0.1:${port}/api/score`)).json();
+    assert.deepEqual(score.total, [0, 0], 'прискорений матч не має збільшувати онлайн-рахунок');
+    for (const c of clients) c.ws.close();
+  } finally {
+    for (const c of server.wss.clients) c.terminate();
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
     await rm(scoreFile, { force: true });
     await rmdir(dir);
   }

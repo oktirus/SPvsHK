@@ -7,13 +7,15 @@
 // 44..51 — heat_vision, hurricane_breath, cosmic_cross, hover, solar_flare, roundhouse_kick, crouch_jab, air_punch.
 // 52..59 — krypton_strike, grab_throw, windup_kick (також sg_k2 коліно), windup_hook, hit_low, air_hit, getup_rise, dizzy.
 // 60..64 — block_impact, brake_stop, win_krypton, win_nova, win_hurricane (Хвиля 2).
+import { mv } from '../sim/core.js';
 import { CHARS } from '../sim/data.js';
-import { loadHdAtlas } from './hd-atlas.js';
+import { loadMultiHdAtlas } from './hd-atlas.js';
+import { recolorSupergirlP2 } from './p2-recolor.js';
 
 export const SG26_CELL = 432;
 export const SG26_COLS = 8;
-export const SG26_ROWS = 9;
-export const SG26_POSES = 65;
+export const SG26_ROWS = 8;
+export const SG26_POSES = 77;
 
 // Виміряні реальні координати зіниць і губ (world units, 1u = 6 px у 432×432, anchor = [216, 408]).
 // Перевіряється автотестом tests/supergirl-eyes.test.js по реальних RGBA-пікселях supergirl-2026-hd.webp.
@@ -40,6 +42,7 @@ export const SG26_LIMBS = {
   52: [10.8, 51.3], // somersault (sg_h2)
   53: [27.2, 40.5], // throw (sg_throw)
   54: [16.0, 33.4], // knee (sg_k2)
+  65: [24.0, 26.1], // air_punch_down (sg_jp, H-2)
 };
 
 export function sg26StrikePoint(f, worldX, gap = Infinity) {
@@ -55,19 +58,19 @@ export function sg26StrikePoint(f, worldX, gap = Infinity) {
 
 // [замах, контакт, повернення] для всіх 17 прийомів CHARS[2].moves.
 const clips = {
-  sg_p:     [[12],       28, [13, 12]],       // Швидка долоня
-  sg_p2:    [[55],       29, [14, 12]],       // Обертовий кулак
-  sg_k:     [[54, 54],   31, [54, 12]],       // Хай-кік
-  sg_k2:    [[14],       54, [15, 12]],       // Розгінне коліно (точне коліно #54 windup_kick!)
-  sg_h:     [[55, 55],   34, [14, 12]],       // Зворотний мах
-  sg_h2:    [[55, 23],   52, [15, 12]],       // Сальто-удар
+  sg_p:     [[66],       28, [13, 12]],       // Швидка долоня
+  sg_p2:    [[66],       29, [67, 12]],       // Обертовий кулак
+  sg_k:     [[73, 54],   31, [73, 12]],       // Хай-кік
+  sg_k2:    [[73],       54, [74, 12]],       // Розгінне коліно (точне коліно #54 windup_kick!)
+  sg_h:     [[75, 71],   34, [67, 12]],       // Зворотний мах
+  sg_h2:    [[75, 71],   52, [76, 12]],       // Сальто-удар
   sg_cp:    [[18],       50, [18]],           // Низька долоня
-  sg_ck:    [[18, 17],   32, [18]],           // Підсічка
-  sg_ch:    [[18, 23],   30, [14, 12]],       // Небесна долоня
-  sg_jp:    [[21],       51, [22]],           // Сальто-кулак
-  sg_jk:    [[21],       33, [22]],           // Летючий кік
+  sg_ck:    [[18, 68],   32, [69, 18]],       // Підсічка
+  sg_ch:    [[18, 72],   30, [14, 12]],       // Небесна долоня
+  sg_jp:    [[21],       65, [22]],           // Сальто-кулак (H-2)
+  sg_jk:    [[70],       33, [22]],           // Летючий кік
   sg_throw: [[55],       53, [14, 12]],       // Криптоніанський кидок
-  sg_wind:  [[16, 17],   45, [13, 12]],       // Ураганний подих
+  sg_wind:  [[14, 17],   45, [13, 12]],       // Ураганний подих (H-5: без пози блоку #16 у замаху)
   sg_beam:  [[21],       44, [22]],           // Косий тепловий зріз
   sg_hover: [[21],       47, [22]],           // Криптоніанське паріння
   sg_cross: [[23, 24],   46, [22, 12]],       // Космічний крос-ап
@@ -78,7 +81,7 @@ const sample = (frames, t, length) =>
   frames[Math.min(frames.length - 1, Math.floor((t * frames.length) / Math.max(1, length)))];
 
 function attackFrame(f) {
-  const m = CHARS[f.ch].moves[f.mv];
+  const m = mv(f);
   const [wind, contact, recover] = clips[f.mv] || [[12], 28, [12]];
   if (f.rt >= 0) return sample(recover, f.rt, m.rc);
   if (f.t < m.su) return sample(wind, f.t, m.su);
@@ -94,14 +97,13 @@ export function supergirl2026Frame(f, time, landed = false, variant = 0, braking
       if (braking && t < 7) return 61;
       return 12 + (Math.floor(time / 9) % 4);
     case 'walk':
-      if (f.vx * f.face < 0) return 40 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
-      if (t < 20) return 36 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
-      return Math.floor(((t - 20) * Math.max(1.0, Math.abs(f.vx))) / 3) % 12;
+      if (f.vx * f.face < 0) return 40 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 16) % 4);
+      return 36 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 16) % 4);
     case 'dash':
-      if (f.dd < 0) return 25;
+      if (f.dd < 0) return t < 11 ? 25 : 14;
       if (t === 0) return 24;
-      if (t < 13) return (t - 1) % 12;
-      return 23;
+      if (t < 10) return Math.floor((t - 1) * CHARS[f.ch].dashV / 6.5) % 12;
+      return t < 13 ? 61 : 14;
     case 'block':
       return f.bc ? 19 : 16;
     case 'bstun':
@@ -131,7 +133,7 @@ export function supergirl2026Frame(f, time, landed = false, variant = 0, braking
     case 'grab_vic':
       return t < 18 ? 26 : t < 48 ? 57 : 27;
     case 'drive':
-      return t < 11 ? 49 : t < 18 ? 29 : 12;
+      return t < 11 ? 24 : t < 18 ? 29 : 12;
     case 'ultra_try':
       return t < 7 ? 14 : t < 17 ? 31 : 12;
     case 'ultra_att':
@@ -151,25 +153,14 @@ export function supergirl2026Frame(f, time, landed = false, variant = 0, braking
   }
 }
 
-// Вибірковий реколор P2 для Супергьорл 2026: синій костюм -> темно-фіолетово-графітовий (Dark Kara / Injustice alt),
-// зі збереженням шкіри, блондинистого волосся, золотого пояса й бордової спідниці/плаща.
-function recolorSupergirlP2(d) {
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    const br = b - r;
-    if (br <= 10) continue;
-    const w = Math.max(0, Math.min(1, (br - 10) / 28));
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    d[i] = Math.round(r + (lum * 0.62 - r) * w);
-    d[i + 1] = Math.round(g + (lum * 0.56 - g) * w);
-    d[i + 2] = Math.round(b + (lum * 0.72 - b) * w);
-  }
-}
+// P2-реколор перенесено до спільного ./p2-recolor.js (V-10)
 
 export function loadSupergirl2026() {
-  return loadHdAtlas(
-    new URL('../../sprites/supergirl-2026-hd.webp', import.meta.url).href,
+  return loadMultiHdAtlas(
+    [
+      new URL('../../sprites/supergirl-2026-hd.webp', import.meta.url).href,
+      new URL('../../sprites/supergirl-2026-hd-ext.webp', import.meta.url).href,
+    ],
     new URL('../../sprites/supergirl-2026-hd.json', import.meta.url).href,
     recolorSupergirlP2,
   );

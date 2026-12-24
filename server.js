@@ -3,7 +3,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { INPUT_MASK, newSession, step } from './public/js/sim/core.js';
@@ -12,8 +12,8 @@ const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(APP_DIR, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' };
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // без схожих символів
-const RELAY = new Set(['i', 'h', 'ping', 'pong', 'go']);
-const MAX_ROOMS = 500, MAX_MSG = 256, MAX_MSGS_PER_SEC = 400;
+const RELAY = new Set(['i', 'h', 'ping', 'pong', 'go', 'd']);
+const MAX_ROOMS = 500, MAX_MSG = 256, MAX_MSGS_PER_SEC = 400, MAX_PING_PER_SEC = 20;
 const MAX_CONN = 2000, MAX_CONN_PER_IP = Number(process.env.MAX_CONN_PER_IP) || 64; // за тунелем/проксі всі гравці мають одну IP
 const ROOM_TTL_MS = 15 * 60 * 1000, MAX_BUFFERED = 1 << 20;
 
@@ -45,7 +45,7 @@ function readScore(file) {
   return total;
 }
 
-export function createServer({ scoreFile } = {}) {
+export function createServer({ scoreFile, antiSpeedhack = true } = {}) {
   const total = readScore(scoreFile);
   let scorePending = false;
   const scoreView = () => ({ total, pending: scorePending });
@@ -74,7 +74,10 @@ export function createServer({ scoreFile } = {}) {
     try {
       fs.readFile(file, (err, data) => {
         if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404'); return; }
-        res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        const etag = '"' + createHash('sha256').update(data).digest('hex').slice(0, 16) + '"';
+        const headers = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'ETag': etag, 'X-Content-Type-Options': 'nosniff' };
+        if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); res.end(); return; }
+        res.writeHead(200, headers);
         res.end(data);
       });
     } catch { res.writeHead(400); res.end(); }
@@ -95,13 +98,20 @@ export function createServer({ scoreFile } = {}) {
   function scoreInput(room, player, { f, b }) {
     const { game, inputs } = room;
     if (!Number.isSafeInteger(f) || !Number.isInteger(b) || f < game.f || f >= game.f + 600 || inputs[player].has(f)) return;
+    // N-5: не зараховувати кадри, що випереджають реальний час більш ніж на 3 с (анти-фарм)
+    const now = Date.now();
+    if (!room.startedAt) room.startedAt = now;
+    if (antiSpeedhack) {
+      const maxExpectedFrame = ((now - room.startedAt) / 1000) * 60 + 180;
+      if (game.f > maxExpectedFrame) room.speedhack = true;
+    }
     inputs[player].set(f, b & INPUT_MASK);
     while (inputs.every(queue => queue.has(game.f))) {
       const frame = game.f;
       step(game, inputs[0].get(frame), inputs[1].get(frame));
       for (const queue of inputs) queue.delete(frame);
       const match = game.ev.find(event => event.e === 'match' && event.w >= 0);
-      if (match) {
+      if (match && !room.speedhack) {
         // Командний онлайн-рахунок [Криптон, Хенкок]: ch 0/2 (Супермен/Супергьорл) → 0, ch 1/3 (Хенкок/Мері) → 1.
         const hero = game.F[match.w].ch % 2;
         room.score[hero]++;
@@ -132,7 +142,7 @@ export function createServer({ scoreFile } = {}) {
   const onMessage = (ws, raw, isBinary) => {
       if (isBinary) return;
       const now = Date.now();
-      if (now - ws.windowStart > 1000) { ws.windowStart = now; ws.count = 0; }
+      if (now - ws.windowStart > 1000) { ws.windowStart = now; ws.count = 0; ws.pingCount = 0; }
       if (++ws.count > MAX_MSGS_PER_SEC) { ws.close(1008, 'rate'); return; }
       const text = raw.toString();
       let m; try { m = JSON.parse(text); } catch { return; }
@@ -141,6 +151,8 @@ export function createServer({ scoreFile } = {}) {
       if (ws.peer) {
         if (m.t === 'leave') { leave(ws); return; }
         if (!RELAY.has(m.t) || ws.peer.readyState !== 1) return;
+        if (m.t === 'd' && rooms.get(ws.room)?.host !== ws) return; // N-4: лише хост пропонує зміну delay між раундами
+        if (m.t === 'ping' && ++ws.pingCount > MAX_PING_PER_SEC) return; // не даємо вибити чесного суперника потоком ping
         if (ws.peer.bufferedAmount > MAX_BUFFERED) { ws.peer.terminate(); return; } // суперник не читає — не копимо пам'ять
         ws.peer.send(text);
         if (m.t === 'i') {
@@ -173,15 +185,16 @@ export function createServer({ scoreFile } = {}) {
   };
 
   wss.on('connection', (ws, req) => {
+    // Обробник помилок ОБОВ'ЯЗКОВО до перевірок лімітів: відхилений сокет із завеликим кадром не має валити процес!
+    ws.on('error', () => {});
     const ip = req.socket.remoteAddress || '?', n = (perIp.get(ip) || 0) + 1;
     if (wss.clients.size > MAX_CONN || n > MAX_CONN_PER_IP) { ws.close(1013, 'busy'); return; }
     perIp.set(ip, n);
-    ws.room = null; ws.peer = null; ws.alive = true; ws.count = 0; ws.windowStart = Date.now();
+    ws.room = null; ws.peer = null; ws.alive = true; ws.count = 0; ws.pingCount = 0; ws.windowStart = Date.now();
     ws.on('pong', () => { ws.alive = true; });
     // жодне повідомлення клієнта не має валити процес
     ws.on('message', (raw, isBinary) => { try { onMessage(ws, raw, isBinary); } catch { ws.close(1008, 'bad message'); } });
     ws.on('close', () => { leave(ws); const k = perIp.get(ip) - 1; if (k > 0) perIp.set(ip, k); else perIp.delete(ip); });
-    ws.on('error', () => {});
   });
 
   const beat = setInterval(() => {

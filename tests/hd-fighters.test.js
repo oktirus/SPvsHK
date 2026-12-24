@@ -31,8 +31,10 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
   assert.equal(ROSTER[3].atlas, 'mary-embrey');
   assert.equal(CHARS[3].fin.name, 'ФУРА ЛОС-АНДЖЕЛЕСА');
 
-  assert.deepEqual(readWebpSize('public/sprites/supergirl-2026-hd.webp'), [3456, 3888]);
-  assert.deepEqual(readWebpSize('public/sprites/mary-embrey-hd.webp'), [3456, 3888]);
+  assert.deepEqual(readWebpSize('public/sprites/supergirl-2026-hd.webp'), [3456, 3456]);
+  assert.deepEqual(readWebpSize('public/sprites/supergirl-2026-hd-ext.webp'), [3456, 864]);
+  assert.deepEqual(readWebpSize('public/sprites/mary-embrey-hd.webp'), [3456, 3456]);
+  assert.deepEqual(readWebpSize('public/sprites/mary-embrey-hd-ext.webp'), [3456, 864]);
   const [fw, fh] = readWebpSize('public/sprites/mary-fatality-truck.webp');
   assert.ok(fw >= 900 && fh >= 400);
 
@@ -50,8 +52,8 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
   }
 
   for (const [jsonPath, ch, frameFn, expectedRows, expectedPoses] of [
-    ['public/sprites/supergirl-2026-hd.json', 2, supergirl2026Frame, 9, 65],
-    ['public/sprites/mary-embrey-hd.json', 3, maryEmbreyFrame, 9, 65],
+    ['public/sprites/supergirl-2026-hd.json', 2, supergirl2026Frame, 8, 77],
+    ['public/sprites/mary-embrey-hd.json', 3, maryEmbreyFrame, 8, 77],
   ]) {
     const meta = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     assert.deepEqual(meta.cell, [432, 432]);
@@ -83,16 +85,20 @@ test('Супергьорл 2026 HD і Мері Ембрі HD підключен�
       const id = frameFn({ ch, st, t: 10, vx: 1.5, vy: 1, face: 1, dd: 1, bc: false, stun: 8 }, 10);
       assert.ok(Number.isInteger(id) && id >= 0 && id < expectedPoses, `st=${st} -> ${id}`);
     }
-    const sprintSet = new Set();
-    for (let t = 20; t < 20 + 36; t++) {
-      sprintSet.add(frameFn({ ch, st: 'walk', t, vx: 1.5, face: 1 }, t));
+    const walkFwdSet = new Set();
+    for (let t = 0; t < 60; t++) {
+      walkFwdSet.add(frameFn({ ch, st: 'walk', t, vx: 1.5, face: 1 }, t));
     }
-    assert.equal(sprintSet.size, 12, `ch=${ch} має охоплювати всі 12 фаз спринту`);
+    assert.deepEqual([...walkFwdSet].sort((a, b) => a - b), [36, 37, 38, 39], `ch=${ch} хода вперед має лишатися 36..39 без спринту`);
     const backSet = new Set();
-    for (let t = 0; t < 20; t += 5) {
+    for (let t = 0; t < 72; t++) {
       backSet.add(frameFn({ ch, st: 'walk', t, vx: -1.1, face: 1 }, t));
     }
     assert.equal(backSet.size, 4, `ch=${ch} має охоплювати 4 фази бойового відступу`);
+    // Ривок уперед: гальмування #61 замість «коліна», повернення у #14; Drive старт #24
+    assert.equal(frameFn({ ch, st: 'dash', t: 10, dd: 1, face: 1 }, 10), 61);
+    assert.equal(frameFn({ ch, st: 'dash', t: 13, dd: 1, face: 1 }, 13), 14);
+    assert.equal(frameFn({ ch, st: 'drive', t: 4, face: 1 }, 4), 24);
   }
 
   const k2 = CHARS[2].moves.sg_k2;

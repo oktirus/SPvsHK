@@ -18,6 +18,7 @@ let sfxLoading = false;
 
 const BGM_BASE_VOL = 0.34;
 const BGM_DUCK_VOL = 0.14;
+let bgmVolMul = 1, voiceVolMul = 1, sfxVolMul = 1;
 const BGM_TRACKS = ['../audio/bgm-rooftop.mp3', '../audio/bgm-park.mp3'];
 
 const SFX_KEYS = [
@@ -115,15 +116,15 @@ export function initAudio() {
   comp.connect(ac.destination);
 
   sfxBus = ac.createGain();
-  sfxBus.gain.value = 0.85;
+  sfxBus.gain.value = 0.85 * sfxVolMul;
   sfxBus.connect(master);
 
   bgmBus = ac.createGain();
-  bgmBus.gain.value = BGM_BASE_VOL;
+  bgmBus.gain.value = BGM_BASE_VOL * bgmVolMul;
   bgmBus.connect(master);
 
   voiceBus = ac.createGain();
-  voiceBus.gain.value = 1.05;
+  voiceBus.gain.value = 1.05 * voiceVolMul;
   voiceBus.connect(master);
 
   noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.6), ac.sampleRate);
@@ -138,6 +139,29 @@ export function setMuted(m) {
   if (master) master.gain.value = m ? 0 : 0.72;
 }
 export const isMuted = () => muted;
+
+export function setVolumes({ bgm, voice, sfx: sfxV } = {}) {
+  if (typeof bgm === 'number') bgmVolMul = Math.max(0, Math.min(1, bgm));
+  if (typeof voice === 'number') voiceVolMul = Math.max(0, Math.min(1, voice));
+  if (typeof sfxV === 'number') sfxVolMul = Math.max(0, Math.min(1, sfxV));
+  if (bgmBus) bgmBus.gain.value = (voiceSource ? BGM_DUCK_VOL : BGM_BASE_VOL) * bgmVolMul;
+  if (voiceBus) voiceBus.gain.value = 1.05 * voiceVolMul;
+  if (sfxBus) sfxBus.gain.value = 0.85 * sfxVolMul;
+}
+export const getVolumes = () => ({ bgm: bgmVolMul, voice: voiceVolMul, sfx: sfxVolMul });
+
+export function suspendAudio() {
+  if (ac && ac.state === 'running') ac.suspend().catch(() => {});
+}
+export function resumeAudio() {
+  if (ac && ac.state === 'suspended' && !muted) ac.resume().catch(() => {});
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) suspendAudio();
+    else resumeAudio();
+  });
+}
 
 function tone(type, f0, f1, dur, vol, delay = 0, bus = sfxBus) {
   if (!ac || !bus) return;
@@ -168,11 +192,11 @@ function duckBgm(sec) {
   if (!ac || !bgmBus) return;
   const now = ac.currentTime;
   bgmBus.gain.cancelScheduledValues(now);
-  bgmBus.gain.setTargetAtTime(BGM_DUCK_VOL, now, 0.03);
+  bgmBus.gain.setTargetAtTime(BGM_DUCK_VOL * bgmVolMul, now, 0.03);
   if (duckTimer) clearTimeout(duckTimer);
   duckTimer = setTimeout(() => {
     if (!ac || !bgmBus) return;
-    bgmBus.gain.setTargetAtTime(BGM_BASE_VOL, ac.currentTime, 0.14);
+    bgmBus.gain.setTargetAtTime(BGM_BASE_VOL * bgmVolMul, ac.currentTime, 0.14);
     duckTimer = null;
   }, Math.max(250, Math.round(sec * 1000)));
 }
@@ -396,7 +420,8 @@ export function playEvents(S, CHARS) {
   for (const e of S.ev) {
     switch (e.e) {
       case 'hit':
-        sfx(e.ko ? 'ko' : e.grab ? 'grab' : e.heavy ? 'heavy' : 'hit');
+        // Не дублюємо звук KO: окрема подія 'ko' нижче вже грає ko + диктора (U-7)
+        sfx(e.ko ? 'heavy' : e.grab ? 'grab' : e.heavy ? 'heavy' : 'hit');
         break;
       case 'block': sfx('block'); break;
       case 'armor': sfx('block'); sfx('zap'); break;

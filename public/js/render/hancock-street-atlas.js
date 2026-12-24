@@ -9,14 +9,18 @@
 // 60..74 — Wave 2.2 розширені реакції: hit_face_snap..bounce_recover_knee та фази кидка T02..T05.
 // 75..80 — Wave 2.3 докрутка: block_impact (#75), brake_stop (#76), meteor_dive (#77),
 //          win_orbit (#78), win_meteor (#79), win_storm (#80).
+import { mv } from '../sim/core.js';
 import { CHARS } from '../sim/data.js';
 import { DETAIL, SPR_OX, SPR_OY } from './pixel.js';
+import { loadMultiHdAtlas } from './hd-atlas.js';
+import { recolorHancockP2 } from './p2-recolor.js';
 
 export const STREET_CELL = 288;
 export const STREET_COLS = 10;
 export const STREET_ROWS = 9;
 export const STREET_STRIDE = STREET_CELL * STREET_COLS;
 export const STREET_POSES = 81;
+export const STREET_HD_POSES = 89;
 const ANCHOR_X = 144;
 const ANCHOR_Y = 272;
 
@@ -37,9 +41,10 @@ export const HK_LIMBS = {
   49: [28.8, 26.3], // crouch_jab (h_cp)
   50: [26.8, 30.2], // air_punch (h_jp)
   51: [28.2, 51.8], // grab_toss (h_toss)
+  81: [23.8, 26.4], // air_punch_down (h_jp, H-2)
 };
 
-function hkRetreat(id) {
+export function hkRetreat(id) {
   return id === 31 || id === 32 || id === 33 ? 4
     : id === 28 || id === 29 || id === 48 || id === 49 ? 2 : 0;
 }
@@ -62,15 +67,15 @@ export function hkStrikePoint(f, worldX, gap = Infinity) {
 // [замах, контакт, повернення] для всіх 17 прийомів CHARS[1].moves.
 const clips = {
   h_p:     [[12],       28, [13, 12]],       // Короткий джеб
-  h_p2:    [[53],       48, [14, 12]],       // По корпусу (хук по ребрах)
-  h_h:     [[53, 53],   29, [14, 12]],       // Розмашний (важкий крос)
+  h_p2:    [[53],       48, [84, 12]],       // По корпусу (хук по ребрах)
+  h_h:     [[53, 85],   29, [84, 12]],       // Розмашний (важкий крос)
   h_h2:    [[54, 54],   46, [23, 12]],       // Молот зверху
   h_k:     [[52, 52],   31, [52, 12]],       // Чобіт (підйом коліна -> хай-кік -> повернення)
   h_k2:    [[52],       45, [15, 12]],       // Удар коліном
   h_cp:    [[18],       49, [18]],           // Чесний тичок із присіду (<= 38u)
-  h_ck:    [[18, 17],   32, [18]],           // Підсічка
-  h_ch:    [[18, 23],   30, [14, 12]],       // Аперкот
-  h_jp:    [[21],       50, [22]],           // Кулак у стрибку
+  h_ck:    [[18, 17],   32, [83, 18]],       // Підсічка
+  h_ch:    [[18, 86],   30, [14, 12]],       // Аперкот
+  h_jp:    [[21],       81, [22]],           // Кулак у стрибку (H-2)
   h_jk:    [[21],       33, [22]],           // Чобіт у стрибку
   h_throw: [[53],       51, [14, 12]],       // Кидок
   h_toss:  [[17, 53],   51, [30, 12]],       // Кидок у небо
@@ -84,7 +89,7 @@ const sample = (frames, t, length) =>
   frames[Math.min(frames.length - 1, Math.floor((t * frames.length) / Math.max(1, length)))];
 
 function attackFrame(f) {
-  const m = CHARS[f.ch].moves[f.mv];
+  const m = mv(f);
   const [wind, contact, recover] = clips[f.mv] || [[12], 28, [12]];
   if (f.rt >= 0) return sample(recover, f.rt, m.rc);
   if (f.mv === 'h_drop' && f.t < 8) return f.t < 4 ? 23 : 20;
@@ -101,21 +106,19 @@ export function streetHancockFrame(f, time, landed = false, variant = 0, braking
       if (braking && t < 7) return 76;
       return 12 + (Math.floor(time / 11) % 4);
     case 'walk': {
-      // Відступ назад — завжди вертикальний бойовий крок назад (40..43), без «бігу спиною вперед».
+      // Відступ назад (#87 walk_back_reach, #88 walk_back_tuck замість повторів #40/#42) та крок уперед (#82 walk_fwd_stride).
       if (f.vx * f.face < 0) {
-        return 40 + (Math.floor((t * Math.max(0.9, Math.abs(f.vx))) / 5) % 4);
+        const backSeq = [87, 41, 88, 43];
+        return backSeq[Math.floor((t * Math.max(0.9, Math.abs(f.vx))) / 14) % 4];
       }
-      // Коротке зближення — вертикальний бойовий крок уперед (36..39); тривалий біг (t >= 22) — 12-кадровий Split-Row спринт (0..11).
-      if (t < 22) {
-        return 36 + (Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 5) % 4);
-      }
-      return Math.floor(((t - 22) * Math.max(1.0, Math.abs(f.vx))) / 3) % 12;
+      const fwdSeq = [36, 82, 38, 39];
+      return fwdSeq[Math.floor((t * Math.max(1.0, Math.abs(f.vx))) / 14) % 4];
     }
     case 'dash':
-      if (f.dd < 0) return 25;
+      if (f.dd < 0) return t < 11 ? 25 : 14;
       if (t === 0) return 24;
-      if (t < 13) return (t - 1) % 12;
-      return 23;
+      if (t < 10) return Math.floor((t - 1) * CHARS[f.ch].dashV / 7.5) % 12;
+      return t < 13 ? 76 : 14;
     case 'block':
       return f.bc ? 19 : 16;
     case 'bstun':
@@ -171,7 +174,7 @@ export function streetHancockFrame(f, time, landed = false, variant = 0, braking
       if (t < 50) return 74;
       return 70;
     case 'drive':
-      return t < 11 ? 49 : t < 18 ? 29 : 12;
+      return t < 11 ? 44 : t < 18 ? 29 : 12;
     case 'ultra_try':
       return t < 7 ? 14 : t < 17 ? 44 : 12;
     case 'ultra_att':
@@ -189,6 +192,17 @@ export function streetHancockFrame(f, time, landed = false, variant = 0, braking
     default:
       return 12;
   }
+}
+
+export async function loadStreetHancockHd() {
+  return loadMultiHdAtlas(
+    [
+      new URL('../../sprites/hancock-street-hd.webp', import.meta.url).href,
+      new URL('../../sprites/hancock-street-hd-ext.webp', import.meta.url).href,
+    ],
+    new URL('../../sprites/hancock-street-hd.json', import.meta.url).href,
+    recolorHancockP2,
+  );
 }
 
 export async function loadStreetHancock() {

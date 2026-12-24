@@ -17,12 +17,27 @@ const NO_PUSH = ['down', 'ko', 'gone', 'fin_att', 'fin_vic', 'grab_att', 'grab_v
 const NEUTRAL = ['stand', 'walk', 'crouch'];
 
 function exBoost(m) {
+  const su = m.su > 4 ? Math.max(4, m.su - 4) : m.su, d = m.su - su, sh = (k) => Math.max(0, k - d);
+  const shWin = (v) => {
+    if (!v) return v;
+    const a1 = sh(v[0]), b1 = Math.max(a1, sh(v[1]));
+    const span0 = v[1] - v[0], span1 = b1 - a1;
+    // Зберігаємо дистанцію руху, якщо початок вікна вперся у 0 (напр. «Кидок у небо»)
+    const val = (v.length >= 3 && span0 > 0 && span1 > 0 && span1 !== span0) ? v[2] * (span0 / span1) : v[2];
+    return v.length >= 3 ? [a1, b1, val, ...v.slice(3)] : [a1, b1];
+  };
   const hb = m.hb ? (m.freeze ? [m.hb[0], m.hb[1] - 2, m.hb[2] + 16, m.hb[3] + 4] : m.hb) : null;
-  const proj = m.proj ? { ...m.proj, vx: m.proj.vx * 1.35, dmg: m.proj.dmg + 4, chip: Math.max(2, (m.proj.chip || 0) + 2), heavy: 1, noMeter: 1 } : null;
+  const proj = m.proj ? { ...m.proj, f: sh(m.proj.f), vx: m.proj.vx * 1.35, dmg: m.proj.dmg + 4, chip: Math.max(2, (m.proj.chip || 0) + 2), heavy: 1, noMeter: 1 } : null;
   const armor = (m.armor ? [1, m.armor[1]] : (!m.air && !proj && !m.parry ? [2, m.su + 6] : null));
   return {
     ...m,
-    su: Math.max(4, m.su - 4),
+    su,
+    vel: m.vel?.map(shWin),
+    hover: m.hover && shWin(m.hover),
+    hide: m.hide?.map(sh),
+    tp: m.tp && { ...m.tp, f: sh(m.tp.f) },
+    crossup: m.crossup && { ...m.crossup, f: sh(m.crossup.f) },
+    hang: m.hang && sh(m.hang),
     dmg: (m.dmg || 0) + (m.dmg ? 4 : 0),
     hs: m.hs ? (m.freeze ? 52 : m.hs + 8) : undefined,
     bs: (m.bs || 10) + 3,
@@ -38,7 +53,7 @@ function exBoost(m) {
   };
 }
 
-const mv = (f) => {
+export const mv = (f) => {
   const m = CHARS[f.ch].moves[f.mv];
   return f.ex && m?.sp ? exBoost(m) : m;
 };
@@ -154,7 +169,7 @@ function readInput(S, f, inp) {
     : (atkPressed && (atkDown & BTN.K) && (atkDown & BTN.H) && (pressed & (BTN.K | BTN.H)) ? 'KH'
       : atkPressed && (atkDown & BTN.P) && (atkDown & BTN.K) && (pressed & (BTN.P | BTN.K)) ? 'PK'
         : pressed & 64 ? 'H' : pressed & 32 ? 'K' : pressed & 16 ? 'P' : null);
-  if (btn) f.buf = { b: btn, m: motionOf(f, now), t: 8, ex: chordCount >= 2, btns: atkDown };
+  if (btn) f.buf = { b: btn, one: pressed & 64 ? 'H' : pressed & 16 ? 'P' : 'K', m: motionOf(f, now), t: 8, ex: chordCount >= 2, btns: atkDown };
   else if (f.buf && f.stop <= 0 && --f.buf.t <= 0) f.buf = null;
   f.prev = inp;
 }
@@ -547,23 +562,6 @@ function tryCommand(S, f, o, inp, cur) {
   const b = f.buf; if (!b) return false;
   if (b.b === 'GRAB') {
     if (cur || f.air) return false;
-    const realO = S.F[1 - f.i];
-    const oppCrouching = realO.st === 'crouch'
-      || ((realO.st === 'block' || realO.st === 'bstun') && realO.bc)
-      || (realO.st === 'atk' && mv(realO).crouch);
-    const grabBox = [f.face > 0 ? f.x + 2 : f.x - 32, f.y + 8, 30, 44];
-    if (!oppCrouching && realO.st !== 'grab_att' && realO.st !== 'grab_vic' && throwable(o) && overlap(grabBox, hurtRect(realO))) {
-      // Симетричний розрив (throw tech), якщо обидва натиснули захват на одному тіку
-      if (realO.buf?.b === 'GRAB' && ['stand', 'walk', 'crouch', 'block'].includes(realO.st)) {
-        f.buf = null; realO.buf = null;
-        f.push = -f.face * 2.4; realO.push = -realO.face * 2.4;
-        toNeutral(f); toNeutral(realO);
-        S.ev.push({ e: 'clash', x: (f.x + realO.x) / 2, y: 36 });
-        return true;
-      }
-      beginGrabScene(S, f, realO);
-      return true;
-    }
     f.st = 'grab_try'; f.t = 0; f.vx = f.face * 0.9; f.buf = null;
     S.ev.push({ e: 'move', i: f.i, id: CHARS[f.ch].throw, sp: false });
     return true;
@@ -578,7 +576,7 @@ function tryCommand(S, f, o, inp, cur) {
       if (sp.hold ? !(inp & 2) : !b.m.endsWith(sp.motion)) continue;
       if (C.moves[sp.mv].hoverDash && f.hoverUsed) continue;
       if (C.moves[sp.mv].proj && S.pr.some((p) => p.o === f.i)) continue;
-      const useEx = !!(b.ex && f.meter >= EX_COST);
+      const useEx = !!(b.ex && f.meter >= EX_COST && !C.moves[sp.mv].hoverDash);
       startMove(S, f, sp.mv, useEx); return true;
     }
   }
@@ -594,7 +592,7 @@ function tryCommand(S, f, o, inp, cur) {
     S.ev.push({ e: 'drive', i: f.i, ch: f.ch, x: f.x, y: 34 });
     return true;
   }
-  const singleBtn = b.b === 'KH' ? 'H' : b.b === 'PK' ? 'P' : b.b;
+  const singleBtn = b.one; // щойно натиснута кнопка: затиснута попередня не ламає комбо
   if (cur) {
     const nx = cur.chain && cur.chain[singleBtn];
     if (nx) { startMove(S, f, nx); return true; }
@@ -629,6 +627,20 @@ function ground(S, f, o, inp) {
   f.vx = dir === f.face ? dir * C.walkF : dir * C.walkB;
 }
 
+// Захвати, розпочаті цього кадру, розв'язуються після дій обох бійців — порядок гравців не важить.
+function resolveGrabs(S) {
+  const ok = S.F.filter((f) => {
+    if (f.st !== 'grab_try' || f.t !== 0) return false;
+    const d = S.F[1 - f.i];
+    const low = d.st === 'crouch' || ((d.st === 'block' || d.st === 'bstun') && d.bc) || (d.st === 'atk' && mv(d).crouch);
+    return !low && (throwable(d) || (d.st === 'grab_try' && d.t === 0)) && overlap([f.face > 0 ? f.x + 2 : f.x - 32, f.y + 8, 30, 44], hurtRect(d));
+  });
+  if (ok.length === 2) {
+    for (const f of ok) { toNeutral(f); f.push = -f.face * 2.4; }
+    S.ev.push({ e: 'clash', x: (ok[0].x + ok[1].x) / 2, y: 36 });
+  } else if (ok.length) beginGrabScene(S, ok[0], S.F[1 - ok[0].i]);
+}
+
 function act(S, f, o, inp) {
   const C = CHARS[f.ch];
   if (f.inv > 0) f.inv--;
@@ -647,6 +659,7 @@ function act(S, f, o, inp) {
     case 'jump': tryCommand(S, f, o, inp, null); break;
     case 'atk': {
       const m = mv(f), t = f.t;
+      if (t <= 2 && !f.air && !f.con && !f.ex && (f.buf?.b === 'PK' || f.buf?.b === 'KH') && f.meter >= EX_COST && tryCommand(S, f, o, inp, null)) break; // 2-тікове пробачення акорду для Drive/Ультра/EX
       if (f.rt >= 0) { // відновлення після приземлення (untilLand)
         if (++f.rt >= m.rc) { toNeutral(f); ground(S, f, o, inp); }
         break;
@@ -670,7 +683,7 @@ function act(S, f, o, inp) {
         const dir = o.x >= f.x ? 1 : -1;
         f.x = Math.min(MAX_X, Math.max(MIN_X, o.x + dir * m.crossup.behind));
         f.y = m.crossup.h; f.air = true; f.vx = 0; f.vy = 0;
-        f.face = o.x >= f.x ? 1 : -1;
+        f.face = o.x > f.x ? 1 : o.x < f.x ? -1 : dir;
         S.ev.push({ e: 'tp', i: f.i });
       }
       if ((m.a === 'heat' || m.a === 'airbeam') && t === m.su) {
@@ -943,7 +956,14 @@ function resolveHits(S) {
       if (overlap(hitRect(a, m), hurtRect(d))) hits.push([a, d, m, 'ultra']);
     }
   }
+  if (hits.length === 2 && hits.every((h) => h[3] === 'ultra')) { // дві Ультри в один кадр — розрив
+    for (const [a] of hits) { a.hitDone = true; a.push = -a.face * 2.4; }
+    S.ev.push({ e: 'clash', x: (F[0].x + F[1].x) / 2, y: 36 });
+    hits.length = 0;
+  }
+  hits.sort((p, q) => (q[3] === 'ultra') - (p[3] === 'ultra')); // Ультра першою, незалежно від номера гравця
   for (const [a, d, m, kind] of hits) {
+    if (NO_HIT.includes(a.st) || NO_HIT.includes(d.st)) continue; // сцена вже почалася: зустрічний удар не рахується
     if (kind === 'ultra') {
       a.hitDone = true; a.con = true;
       if (NEUTRAL.includes(d.st) && !d.air && d.prev & 128) { d.st = 'block'; d.bc = !!(d.prev & 2); }
@@ -958,8 +978,9 @@ function resolveHits(S) {
     applyHit(S, a, d, m, false, 0);
   }
 
-  // снаряди
+  // снаряди (S-8: delay дає 6 тіків замаху перед польотом і хітбоксом предметів арени)
   for (const p of S.pr) {
+    if (p.delay > 0) { p.delay--; continue; }
     p.x += p.vx; p.t++;
     if (p.vy != null) {
       p.y += p.vy;
@@ -972,13 +993,13 @@ function resolveHits(S) {
   }
   const pr = S.pr;
   for (let i = 0; i < pr.length; i++) for (let j = i + 1; j < pr.length; j++) {
-    if (pr[i].o !== pr[j].o && !pr[i].dead && !pr[j].dead && overlap(projRect(pr[i]), projRect(pr[j]))) {
+    if (!pr[i].delay && !pr[j].delay && !(pr[i].prop && pr[i].t === 0) && !(pr[j].prop && pr[j].t === 0) && pr[i].o !== pr[j].o && !pr[i].dead && !pr[j].dead && overlap(projRect(pr[i]), projRect(pr[j]))) {
       pr[i].dead = pr[j].dead = true;
       S.ev.push({ e: 'clash', x: (pr[i].x + pr[j].x) / 2, y: 30 });
     }
   }
   for (const p of pr) {
-    if (p.dead) continue;
+    if (p.dead || p.delay > 0 || (p.prop && p.t === 0)) continue;
     const d = F[1 - p.o];
     if (canBeHit(d) && overlap(projRect(p), hurtRect(d))) {
       const hit = p.prop ? (arenaProps(ARENAS[S.arena])[p.idx]?.hit ?? ARENA_HIT) : (p.hit || CHARS[F[p.o].ch].moves[p.mv].proj);
@@ -1016,7 +1037,7 @@ function useProps(S, ins) {
     const dir = Math.sign(other.x - f.x) || f.face;
     S.props[j] = false;
     S.pr.push({ prop: true, k: item.kind, idx: j, o: f.i, x: f.x + 9 * dir, y: item.y ?? 32,
-      vx: item.speed * dir, vy: item.arc ? 3.3 : null, t: 0 });
+      vx: item.speed * dir, vy: item.arc ? 3.3 : null, t: 0, delay: 6 });
     f.stop = 9;
     S.ev.push({ e: 'prop', i: f.i, k: item.kind, x: f.x, y: 26 });
   }
@@ -1032,6 +1053,7 @@ function simFight(S, ins) {
   const snap = F.map((f) => ({ x: f.x, st: f.st, air: f.air, hidden: f.hidden, inv: f.inv }));
   const live = [F[0].stop <= 0, F[1].stop <= 0];
   for (let i = 0; i < 2; i++) { if (live[i]) act(S, F[i], snap[1 - i], ins[i]); else F[i].stop--; }
+  resolveGrabs(S);
   for (let i = 0; i < 2; i++) if (live[i]) { physics(S, F[i]); F[i].t++; }
   resolvePush(S, snap);
   resolveHits(S);
@@ -1127,7 +1149,7 @@ export function step(S, in0, in1) {
         } else {
           S.training.healDelay = 0;
         }
-      } else if (--S.timer <= 0) {
+      } else if (!/^(grab|ultra)_(att|vic)$/.test(a.st) && --S.timer <= 0) {
         endRound(S, a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1, true);
       }
       break;
