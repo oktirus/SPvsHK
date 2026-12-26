@@ -40,23 +40,59 @@ function keyBits(map) {
 
 const padPrevMenu = { mask: 0 };
 
-function padBits(idx, ph = 'fight') {
-  const gp = navigator.getGamepads ? navigator.getGamepads()[idx] : null;
-  if (!gp || !gp.connected) return 0;
+// Автоматичний пошук підключених геймпадів (Xbox на Windows/Bluetooth часто опиняється в слоті 1/2/3, а не 0!)
+function getConnectedPads() {
+  if (!navigator.getGamepads) return [];
+  const list = [];
+  for (const gp of navigator.getGamepads()) {
+    if (gp && gp.connected) list.push(gp);
+  }
+  // Віддаємо перевагу standard / Xbox / XInput контролерам
+  list.sort((a, b) => {
+    const as = (a.mapping === 'standard' ? 2 : 0) + (/xbox|xinput|microsoft|045e/i.test(a.id) ? 1 : 0);
+    const bs = (b.mapping === 'standard' ? 2 : 0) + (/xbox|xinput|microsoft|045e/i.test(b.id) ? 1 : 0);
+    return bs - as || a.index - b.index;
+  });
+  return list;
+}
+
+function getPadAt(logicalIdx) {
+  const pads = getConnectedPads();
+  return pads[logicalIdx] || null;
+}
+
+function readPadDirs(gp, dz = 0.38) {
   const btn = (i) => {
     const o = gp.buttons[i];
     return !!(o && (o.pressed || o.value > 0.35));
   };
-  const ax = gp.axes;
-  const moved = Math.abs(ax[0] || 0) > 0.45 || Math.abs(ax[1] || 0) > 0.45 || gp.buttons.some((o) => o && (o.pressed || o.value > 0.35));
+  const ax = gp.axes || [];
+  let b = 0;
+  if (btn(12) || (ax[1] || 0) < -dz) b |= BTN.U;
+  if (btn(13) || (ax[1] || 0) > dz) b |= BTN.D;
+  if (btn(14) || (ax[0] || 0) < -dz) b |= BTN.L;
+  if (btn(15) || (ax[0] || 0) > dz) b |= BTN.R;
+  // Нестандартний D-pad hat на деяких Bluetooth/DirectInput драйверах Xbox (axes[9])
+  if (gp.mapping !== 'standard' && ax.length > 9) {
+    const h = ax[9];
+    if (h >= -1.05 && h <= 1.05) {
+      if (h < -0.6 || h > 0.85) b |= BTN.U;
+      if (h > -0.15 && h < 0.45) b |= BTN.D;
+      if (h > 0.25 && h < 0.9) b |= BTN.L;
+      if (h > -0.85 && h < -0.15) b |= BTN.R;
+    }
+  }
+  return { b, btn, ax };
+}
+
+function padBits(idx, ph = 'fight') {
+  const gp = getPadAt(idx);
+  if (!gp) return 0;
+  const { b: dirs, btn, ax } = readPadDirs(gp, 0.38);
+  const moved = Math.abs(ax[0] || 0) > 0.38 || Math.abs(ax[1] || 0) > 0.38 || gp.buttons.some((o) => o && (o.pressed || o.value > 0.35));
   if (moved) setInputDevice('pad');
 
-  let b = 0;
-  if (btn(12) || ax[1] < -0.5) b |= BTN.U;
-  if (btn(13) || ax[1] > 0.5) b |= BTN.D;
-  if (btn(14) || ax[0] < -0.5) b |= BTN.L;
-  if (btn(15) || ax[0] > 0.5) b |= BTN.R;
-
+  let b = dirs;
   if (ph === 'select' || ph === 'matchEnd') {
     // На Xbox у виборі героя та реванші: A / X — підтвердити, B — скасувати вибір, RB/View — змінити арену.
     if (btn(0) || btn(2)) b |= BTN.P;
@@ -76,16 +112,15 @@ function padBits(idx, ph = 'fight') {
 }
 
 function pollGamepadSystem() {
-  const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null;
-  if (!gp || !gp.connected) { padPrevMenu.mask = 0; return; }
-  const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
-  const ax = gp.axes;
+  const gp = getPadAt(0);
+  if (!gp) { padPrevMenu.mask = 0; return; }
+  const { b: dirs, btn, ax } = readPadDirs(gp, 0.5);
   const cur =
-    (btn(12) || ax[1] < -0.55 ? 1 : 0) |
-    (btn(13) || ax[1] > 0.55 ? 2 : 0) |
+    ((dirs & BTN.U) ? 1 : 0) |
+    ((dirs & BTN.D) ? 2 : 0) |
     (btn(0) || btn(2) ? 4 : 0) |
     (btn(1) ? 8 : 0) |
-    (btn(9) ? 16 : 0);
+    (btn(9) || btn(16) ? 16 : 0);
   const pressed = cur & ~padPrevMenu.mask;
   padPrevMenu.mask = cur;
   if (!pressed) return;
@@ -113,6 +148,29 @@ function pollGamepadSystem() {
     openPause(); sfx('ui');
   }
 }
+
+function showPadToast(text) {
+  let el = document.getElementById('padToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'padToast';
+    el.style.cssText = 'position:fixed;top:14px;right:14px;z-index:9999;padding:8px 14px;border-radius:10px;background:rgba(12,18,28,0.88);border:1px solid rgba(0,229,255,0.55);color:#dffaff;font:700 13px/1.2 system-ui,sans-serif;pointer-events:none;transition:opacity 0.25s;';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(showPadToast._t);
+  showPadToast._t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
+}
+window.addEventListener('gamepadconnected', (e) => {
+  setInputDevice('pad');
+  const rawName = (e.gamepad?.id || '').replace(/\s*\(.*$/, '').trim();
+  const name = rawName ? rawName.slice(0, 28) : 'Xbox геймпад';
+  showPadToast(`🎮 Підключено: ${name} (слот ${e.gamepad.index})`);
+});
+window.addEventListener('gamepaddisconnected', (e) => {
+  showPadToast(`🎮 Відключено геймпад (слот ${e.gamepad.index})`);
+});
 
 // ---------- стан застосунку ----------
 const renderer = new Renderer($('game'));

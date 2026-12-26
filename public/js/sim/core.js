@@ -68,7 +68,7 @@ function newFighter(ch, i) {
     st: 'stand', t: 0, air: false, mv: null, ex: false, con: false, hitDone: false, rt: -1, armorUsed: false,
     wb: 0, hoverUsed: false,
     stun: 0, stop: 0, inv: 0, juggle: 0, cHits: 0, cDmg: 0, bc: false, lowHit: false, frozen: false, hidden: false,
-    prev: 255, ev: [], buf: null, dash: 0, dd: 0,
+    prev: 255, ev: [], buf: null, dash: 0, dd: 0, running: false,
   };
 }
 
@@ -388,31 +388,42 @@ function stepGrabScene(S, f, o, inp) {
     }
     if (t >= 62) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
   } else {
-    // Мері Ембрі («Кухонний нокаут»): різкий удар долонею -> підйом вихором -> пробивний поштовх до краю (14 HP).
+    // Мері Ембрі («Грозовий вихор» — за мотивами бою в Hancock 2008):
+    // поштовх долонею -> підйом у смерчі до 48u + удар блискавкою -> жорсткий кидок об бетон із відскоком від стіни (14 HP).
+    const clampGrabX = (dx) => Math.max(MIN_X + 8, Math.min(MAX_X - 8, f.x + f.face * dx));
     if (t <= 13) {
-      o.x = f.x + f.face * 15; o.y = Math.round((t * 8) / 13);
+      o.x = clampGrabX(15 + Math.round((t * 6) / 13));
+      o.y = Math.round((t * 12) / 13);
     } else if (t === 14) {
-      o.x = f.x + f.face * 15; o.y = 8;
+      o.x = clampGrabX(21); o.y = 12;
       grabDmg(S, f, o, 4, false, 1, 4, false);
     } else if (t <= 27) {
-      o.x = f.x + f.face * 16;
-      o.y = 8 + Math.round(((t - 14) * 14) / 13);
+      const k = t - 14; // 1..13: закручування вихором вгору
+      const swirl = [0, 3, 5, 3, 0, -3, -5, -3][k % 8];
+      o.x = clampGrabX(24 + swirl);
+      o.y = 12 + Math.round((k * 36) / 13);
     } else if (t === 28) {
-      o.x = f.x + f.face * 16; o.y = 22;
+      o.x = clampGrabX(25); o.y = 48;
       grabDmg(S, f, o, 4, true, 2, 8, false);
+    } else if (t <= 39) {
+      const k = t - 28; // утримання в грозовій хмарі
+      const swirl = [0, 2, 3, 2, 0, -2, -3, -2][k % 8];
+      o.x = clampGrabX(26 + swirl);
+      o.y = 48 + (k % 4 < 2 ? 1 : -1);
     } else if (t <= 45) {
-      o.x = f.x + f.face * 18;
-      o.y = Math.max(0, 22 - Math.round(((t - 28) * 18) / 17));
+      const k = t - 39; // 1..6: різкий телекінетичний кидок вниз-вперед
+      o.x = clampGrabX(26 + Math.round((k * 12) / 6));
+      o.y = Math.max(0, 48 - Math.round((k * k * 48) / 36));
     } else if (t === 46) {
-      o.y = 0; o.x = f.x + f.face * 19;
+      o.y = 0; o.x = clampGrabX(38);
       S.ev.push({ e: 'slam', i: f.i });
       grabDmg(S, f, o, 6, true, 3, 14, true);
       const matchPoint = o.hp <= 0 && S.ph === 'fight' && S.wins[f.i] + 1 >= WINS_NEEDED && f.hp > 0;
       o.inv = 0;
       if (matchPoint) {
-        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.6;
+        o.st = 'dizzy'; o.t = 0; o.vx = 0; o.push = f.face * 2.8;
       } else {
-        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 3.8; o.vy = 3.8; o.wb = 1; o.juggle = 1;
+        o.st = 'air_hit'; o.t = 0; o.air = true; o.y = 2; o.vx = f.face * 4.0; o.vy = 4.2; o.wb = 1; o.juggle = 1;
       }
     }
     if (t >= 60) { f.inv = 0; toNeutral(f); ground(S, f, o, inp); }
@@ -611,6 +622,7 @@ function ground(S, f, o, inp) {
   if (inp & 128) { if (f.st !== 'block') f.t = 0; f.st = 'block'; f.bc = !!(inp & 2); f.vx = 0; return; }
   if (f.dash) {
     f.st = 'dash'; f.t = 0; f.dd = f.dash * f.face; // 1 — уперед, -1 — назад
+    f.running = false;
     if (f.dd < 0) f.inv = 7;
     S.ev.push({ e: 'dash', i: f.i });
     return;
@@ -650,10 +662,25 @@ function act(S, f, o, inp) {
       if (inp & 128) { f.bc = !!(inp & 2); f.vx = 0; f.buf = null; } else { f.st = 'stand'; f.t = 0; ground(S, f, o, inp); }
       break;
     case 'dash': {
+      const fwdHeld = f.dd > 0 && ((f.face > 0 && !!(inp & 8)) || (f.face < 0 && !!(inp & 4)));
+      if (f.dd > 0 && f.t >= 5) {
+        if (inp & 128) { f.running = false; f.st = 'block'; f.t = 0; f.bc = !!(inp & 2); f.vx = 0; break; }
+        if (tryCommand(S, f, o, inp, null)) { f.running = false; break; }
+      }
+      // Продовжуємо біг, доки гравець утримує кнопку «вперед» після подвійного натискання
+      if (f.dd > 0 && f.t >= 9 && fwdHeld) {
+        f.running = true;
+        f.vx = f.face * C.dashV * 0.92;
+        break;
+      }
+      if (f.running && !fwdHeld) {
+        f.running = false;
+        f.st = 'stand'; f.t = 0; f.vx = 0;
+        break;
+      }
       const len = f.dd > 0 ? 16 : 18;
       f.vx = f.t < 10 ? f.dd * f.face * C.dashV * (f.dd > 0 ? 1 : 0.9) : 0;
-      if (f.dd > 0 && f.t >= 5 && tryCommand(S, f, o, inp, null)) break;
-      if (f.t >= len) { f.st = 'stand'; f.t = 0; f.vx = 0; ground(S, f, o, inp); }
+      if (f.t >= len) { f.running = false; f.st = 'stand'; f.t = 0; f.vx = 0; ground(S, f, o, inp); }
       break;
     }
     case 'jump': tryCommand(S, f, o, inp, null); break;

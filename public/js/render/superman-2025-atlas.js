@@ -137,7 +137,7 @@ export function superman2025Frame(f, time, landed = false, variant = 0, braking 
     case 'dash':
       if (f.dd < 0) return t < 11 ? 25 : 14;
       if (t === 0) return 24;
-      if (t < 10) return Math.floor((t - 1) * CHARS[f.ch].dashV / 7) % 12;
+      if (f.running || t < 10) return Math.floor((t - 1) / 3) % 12;
       return t < 13 ? 66 : 14;
     case 'block':
       return f.bc ? 19 : 16;

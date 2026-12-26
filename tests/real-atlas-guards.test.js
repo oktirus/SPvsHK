@@ -98,4 +98,47 @@ test('Q-1.5: U-1/U-2/U-7 — меню паузи, портретний підк�
   }
   const renCode = fs.readFileSync('public/js/render/renderer.js', 'utf8').replace(/\/\/.*$/gm, '');
   assert.ok(!renCode.includes('item.rig.scratch'), 'drawPuddleReflections не має малювати rig.scratch всередині ellipse clip');
+  assert.ok(renCode.includes('this.puddleCv'), 'drawPuddleReflections має ізолювати ellipse clip в окремий offscreen буфер');
+});
+
+test('Q-1.6: #1 тривалий біг при утриманні вперед після подвійного тапу', () => {
+  const S = fightSession(0, 1);
+  S.F[0].x = 80; S.F[1].x = 460;
+  // Подвійний тап вправо + утримання
+  step(S, BTN.R, 0);
+  step(S, 0, 0);
+  step(S, BTN.R, 0);
+  for (let i = 0; i < 40; i++) step(S, BTN.R, 0);
+  assert.equal(S.F[0].st, 'dash', 'персонаж має продовжувати бігти, поки кнопка утримується');
+  assert.equal(S.F[0].running, true);
+  assert.ok(S.F[0].x > 200, `персонаж має пробігти велику дистанцію, зараз x=${S.F[0].x}`);
+  const xAfterRun = S.F[0].x;
+  // Відпускаємо вперед -> біг завершується
+  for (let i = 0; i < 6; i++) step(S, 0, 0);
+  assert.notEqual(S.F[0].running, true);
+  assert.ok(S.F[0].x - xAfterRun < 15, 'після відпускання біг має зупинятися');
+});
+
+test('Q-1.7: #3 захват Мері «Грозовий вихор» підіймає у смерчі, б’є блискавкою і завдає 14 HP', () => {
+  const S = fightSession(3, 1);
+  S.F[0].x = 220; S.F[1].x = 248; S.F[0].hp = 100; S.F[1].hp = 100;
+  step(S, BTN.GRAB, 0);
+  assert.equal(S.F[0].st, 'grab_att');
+  let maxY = 0;
+  for (let i = 0; i < 70 && S.F[0].st === 'grab_att'; i++) {
+    step(S, 0, 0);
+    maxY = Math.max(maxY, S.F[1].y);
+  }
+  assert.ok(maxY >= 46, `жертва має піднятися високо у смерчі (maxY=${maxY})`);
+  assert.equal(S.F[1].hp, 86, 'захват Мері має завдавати рівно 14 HP (4+4+6)');
+  assert.equal(S.F[0].st, 'stand');
+});
+
+test('Q-1.8: #2 LBS idle на виборі + компенсація зросту Супергьорл і #4 автопошук Xbox геймпада', () => {
+  const hud = fs.readFileSync('public/js/render/hud.js', 'utf8');
+  assert.ok(hud.includes("type: 'lbs-idle'"), 'екран вибору має використовувати LBS idle');
+  assert.ok(hud.includes("'supergirl-2026': 1.55"), 'має компенсуватися менший win#35 у Супергьорл');
+  const main = fs.readFileSync('public/js/main.js', 'utf8');
+  assert.ok(main.includes('function getConnectedPads()'), 'main.js має сканувати всі слоти геймпадів');
+  assert.ok(main.includes("addEventListener('gamepadconnected'"), 'main.js має слухати gamepadconnected');
 });

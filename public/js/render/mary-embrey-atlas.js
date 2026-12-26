@@ -96,7 +96,7 @@ export function maryEmbreyFrame(f, time, landed = false, variant = 0, braking = 
     case 'dash':
       if (f.dd < 0) return t < 11 ? 25 : 14;
       if (t === 0) return 24;
-      if (t < 10) return Math.floor((t - 1) * CHARS[f.ch].dashV / 6.5) % 12;
+      if (f.running || t < 10) return Math.floor((t - 1) * CHARS[f.ch].dashV / 6.5) % 12;
       return t < 13 ? 61 : 14;
     case 'block':
       return f.bc ? 19 : 16;
@@ -123,9 +123,10 @@ export function maryEmbreyFrame(f, time, landed = false, variant = 0, braking = 
     case 'grab_try':
       return t < 6 ? 14 : t < 14 ? 53 : 12;
     case 'grab_att':
-      return t < 10 ? 53 : t < 22 ? 45 : t < 36 ? 48 : t < 48 ? 34 : 14;
+      // «Грозовий вихор»: випад (53) -> поштовх долонею (45) -> підйом вихором/блискавка (46) -> стягування (47) -> пробивний кидок (48) -> стійка (34->14)
+      return t < 7 ? 53 : t < 15 ? 45 : t < 31 ? 46 : t < 39 ? 47 : t < 48 ? 48 : t < 54 ? 34 : 14;
     case 'grab_vic':
-      return t < 18 ? 26 : t < 48 ? 57 : 27;
+      return t < 14 ? 26 : t < 46 ? 57 : 27;
     case 'drive':
       return t < 11 ? 24 : t < 18 ? 34 : 12;
     case 'ultra_try':

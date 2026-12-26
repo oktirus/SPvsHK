@@ -20,6 +20,15 @@ const colors = (slot) =>
   : UI_COLORS[slot.ch];
 const isHdAtlas = (id) => id === 'supergirl-2026' || id === 'mary-embrey' || id === 'superman-2025' || id === 'hancock-street';
 
+// Однаковий оптичний масштаб для стійки (LBS idle) і переможної пози #35 — Супергьорл не зменшується після підтвердження!
+const SELECT_SCALE = 1.42;
+const SELECT_WIN_SCALE = {
+  'superman-2025': 1.42,
+  'hancock-street': 1.41,
+  'supergirl-2026': 1.55,
+  'mary-embrey': 1.39,
+};
+
 export function drawSelectSprites(g, S) {
     g.fillStyle = 'rgba(10,6,26,0.6)'; g.fillRect(0, 0, VIEW_W, VIEW_H);
     for (let i = 0; i < 2; i++) {
@@ -31,14 +40,22 @@ export function drawSelectSprites(g, S) {
       const pose = fighterPose(f,this.time), alt = i === 1 && S.sel[0].c === S.sel[1].c;
       sp.buf.clear();
       const atlas = this.atlases[slot.atlas];
-      if (isHdAtlas(slot.atlas) && atlas) {
+      const idleRig = !s.ok && this.idleRigs?.[slot.atlas];
+      const targetScale = s.ok ? (SELECT_WIN_SCALE[slot.atlas] ?? SELECT_SCALE) : SELECT_SCALE;
+      if (idleRig && idleRig.body) {
+        this.pendingDrawSelect.push({
+          type: 'lbs-idle', rig: idleRig, x: cx * SCALE, y: 135 * SCALE, face: i ? -1 : 1, tick: this.time + i * 37, alt, scale: SELECT_SCALE,
+        });
+      } else if (isHdAtlas(slot.atlas) && atlas) {
         const id = slot.atlas === 'superman-2025'
           ? superman2025Frame(f, this.time)
           : slot.atlas === 'supergirl-2026'
             ? supergirl2026Frame(f, this.time)
-            : maryEmbreyFrame(f, this.time);
+            : slot.atlas === 'hancock-street'
+              ? (s.ok ? 35 : 12 + (Math.floor(this.time / 9) % 4))
+              : maryEmbreyFrame(f, this.time);
         this.pendingDrawSelect.push({
-          type: 'hd', atlas, id, x: cx * SCALE, y: 135 * SCALE, face: i ? -1 : 1, scale: s.ok ? 1.31 : 1.46, alt,
+          type: 'hd', atlas, id, x: cx * SCALE, y: 135 * SCALE, face: i ? -1 : 1, scale: targetScale, alt,
         });
       } else {
         if (slot.atlas === 'hancock-street' && atlas) drawStreetHancock(sp.buf, atlas, f, pose, this.time, alt);
@@ -46,16 +63,16 @@ export function drawSelectSprites(g, S) {
         else drawChar(sp.buf, slot.ch, solve(pose, BODY[slot.ch]), alt, this.time, f);
         sp.img.data.set(sp.buf.d); sp.x.putImageData(sp.img, 0, 0);
         this.pendingDrawSelect.push({
-          type: 'low', sp, x: cx, y: 135, face: i ? -1 : 1, scale: s.ok ? 1.31 : 1.46,
+          type: 'low', sp, x: cx, y: 135, face: i ? -1 : 1, scale: targetScale,
         });
       }
     }
   }
 
 export function drawSelectHud(c, S, meta) {
-    // Заголовок вибору в стилі SF6 Street Ink
+    // Заголовок вибору в стилі SF6 Street Ink (опущений на 6 px для чистого відступу від верхньої межі)
     c.save();
-    c.translate(640, 58);
+    c.translate(640, 64);
     c.transform(1, 0, -0.14, 1, 0, 0);
     c.fillStyle = '#090812';
     c.fillRect(-230, -34, 460, 50);
@@ -63,7 +80,7 @@ export function drawSelectHud(c, S, meta) {
     c.lineWidth = 3;
     c.strokeRect(-230, -34, 460, 50);
     c.restore();
-    this.text(c, 'ОБЕРИ ГЕРОЯ', 640, 67, 42, '#ffffff', 'center');
+    this.text(c, 'ОБЕРИ ГЕРОЯ', 640, 73, 42, '#ffffff', 'center');
 
     for (let i = 0; i < 2; i++) {
       const s = S.sel[i], C = ROSTER[s.c], cx = i ? 960 : 320, col = colors(C);

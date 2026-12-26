@@ -341,7 +341,7 @@ function applyBlinkOrGlint(rig, bodySrc, tick) {
   return bodySrc;
 }
 
-export function drawLbsIdleRig(ctx, rig, xPx, yPx, face = 1, tick = 0, alt = false, post = null) {
+export function drawLbsIdleRig(ctx, rig, xPx, yPx, face = 1, tick = 0, alt = false, post = null, scale = 1) {
   if (!rig?.body) return false;
   const sc = rig.scratch?.getContext('2d');
   if (!sc) return false;
@@ -412,7 +412,7 @@ export function drawLbsIdleRig(ctx, rig, xPx, yPx, face = 1, tick = 0, alt = fal
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.translate(xPx, yPx);
-  ctx.scale(face, 1);
+  ctx.scale(face * scale, scale);
   ctx.drawImage(rig.scratch, -ANCHOR_X, -ANCHOR_Y);
   ctx.restore();
   return true;

@@ -82,6 +82,15 @@ function fighterVisualTransform(atlasId, f, vic, worldX, prevSt, brakeTicks = 0)
     rot = -f.face * (0.48 + p * 0.95);
     visLift += 6 + Math.sin(p * Math.PI) * 8;
   }
+  // 2e) У «Грозовому вихорі» (захват Мері Ембрі) жертва закручується у смерчі та різко падає об бетон
+  if (f.st === 'grab_vic' && vic && vic.ch === 3 && vic.st === 'grab_att' && vic.t >= 14 && vic.t <= 45) {
+    if (vic.t < 39) {
+      rot = -f.face * (0.28 + Math.sin((vic.t - 14) * 0.52) * 0.42);
+    } else {
+      const k = (vic.t - 39) / 6;
+      rot = -f.face * (0.45 + k * 0.85);
+    }
+  }
   if (f.st === 'dash' && f.dd < 0 && f.t < 11) visLift += 5 * Math.sin(Math.PI * f.t / 11);
   // 2) Віддача та легке просідання в блоці під ударом (bstun); для #67 і Хенкока зміщуємо корпус трохи назад
   if (f.st === 'bstun') {
@@ -596,7 +605,7 @@ export class Renderer {
           break;
         }
         case 'grab': {
-          const grabNames = ['КРИПТОНСЬКИЙ ПРЕС', 'У НЕБО!', 'КРИПТОНІАНСЬКА КАРУСЕЛЬ', 'КУХОННИЙ НОКАУТ'];
+          const grabNames = ['КРИПТОНСЬКИЙ ПРЕС', 'У НЕБО!', 'КРИПТОНІАНСЬКА КАРУСЕЛЬ', 'ГРОЗОВИЙ ВИХОР'];
           for (let i = 0; i < 8; i++) this.spark(e.x, e.y, i % 2 ? '#ffe27a' : '#ff4d88', 2.2, 10);
           this.pendingHdFx.push({ kind: 'impact', x: e.x, y: e.y, dir: S.F?.[e.i]?.face || 1, heavy: true, t: 0, dur: 9, col: '#ffe27a' });
           this.focusZoom(1.06, e.x, e.y, this.camX, gy, 8);
@@ -906,11 +915,19 @@ export class Renderer {
   }
 
   // Відображення бійців, світлових ефектів та кіл на воді всередині реальних калюж даху.
+  // Малюємо кожну калюжу через окремий малий offscreen-буфер (puddleCv), щоб повністю уникнути
+  // бага Chromium/Skia, де clip()+scale(y<0) на головному 1080p полотні обнуляв фон поза еліпсом.
   drawPuddleReflections(c, S, cam, gy, fin) {
     if (S.arena !== 0) return;
     const S4 = 4;
     const items = this.pendingDrawFighters;
     const beamGlows = this.pendingHdBeams;
+    if (!this.puddleCv) {
+      this.puddleCv = document.createElement('canvas');
+      this.puddleCx = this.puddleCv.getContext('2d');
+    }
+    const pcv = this.puddleCv;
+    const pc = this.puddleCx;
     for (const pd of ROOFTOP_PUDDLES) {
       const px = (pd.x - cam) * S4;
       const py = (gy + pd.yOff) * S4;
@@ -918,10 +935,20 @@ export class Renderer {
       const ry = pd.ry * S4;
       if (px + rx < -40 || px - rx > 1320) continue;
 
-      c.save();
-      c.beginPath();
-      c.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
-      c.clip();
+      const bw = Math.ceil(rx * 2 + 8);
+      const bh = Math.ceil(ry * 2 + 8);
+      if (pcv.width < bw) pcv.width = bw;
+      if (pcv.height < bh) pcv.height = bh;
+      const ox = bw * 0.5, oy = bh * 0.5;
+      pc.setTransform(1, 0, 0, 1, 0, 0);
+      pc.globalCompositeOperation = 'source-over';
+      pc.globalAlpha = 1;
+      pc.clearRect(0, 0, bw, bh);
+
+      pc.save();
+      pc.beginPath();
+      pc.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2);
+      pc.clip();
 
       // Перевернуте сплющене відображення бійців, що стоять поряд із калюжею
       const wave = Math.sin(this.time * 0.11 + pd.x * 0.05) * 1.4;
@@ -929,10 +956,10 @@ export class Renderer {
         const isHiRes = item.type === 'hd' || item.type === 'lbs-idle';
         const ix = (isHiRes ? item.x / SCALE : item.x) * S4;
         if (Math.abs(ix - px) > rx + 65) continue;
-        c.save();
-        c.globalAlpha = 0.22;
-        c.translate(ix + wave, py - 2);
-        c.scale(item.face * (item.scale || 1), -0.26 * (item.scale || 1));
+        pc.save();
+        pc.globalAlpha = 0.22;
+        pc.translate(ox + (ix - px) + wave, oy - 2);
+        pc.scale(item.face * (item.scale || 1), -0.26 * (item.scale || 1));
         if (item.type === 'hd') {
           const cellW = item.atlas?.cellW || 432, cellH = item.atlas?.cellH || 432;
           const cols = item.atlas?.cols || 8;
@@ -941,16 +968,15 @@ export class Renderer {
           const localId = page ? item.id - page.start : item.id;
           const sx = (localId % cols) * cellW, sy = Math.floor(localId / cols) * cellH;
           const src = item.alt ? ensureAltSrc(item.atlas, page) : (page ? page.img : item.atlas?.img);
-          if (src) c.drawImage(src, sx, sy, cellW, cellH, -apx * (4 / SCALE), -apy * (4 / SCALE), cellW * (4 / SCALE), cellH * (4 / SCALE));
+          if (src) pc.drawImage(src, sx, sy, cellW, cellH, -apx * (4 / SCALE), -apy * (4 / SCALE), cellW * (4 / SCALE), cellH * (4 / SCALE));
         } else if (item.type === 'lbs-idle') {
-          // Уникаємо drawImage(item.rig.scratch) всередині clip()+scale(y<0): у Chromium/Skia це обнуляло фон поза калюжею.
           const src = item.alt ? item.rig?.altBody : item.rig?.body;
-          if (src) c.drawImage(src, -LBS_IDLE_ANCHOR_X * (4 / SCALE), -LBS_IDLE_ANCHOR_Y * (4 / SCALE), LBS_IDLE_CELL * (4 / SCALE), LBS_IDLE_CELL * (4 / SCALE));
+          if (src) pc.drawImage(src, -LBS_IDLE_ANCHOR_X * (4 / SCALE), -LBS_IDLE_ANCHOR_Y * (4 / SCALE), LBS_IDLE_CELL * (4 / SCALE), LBS_IDLE_CELL * (4 / SCALE));
         } else {
-          c.scale(S4 / DETAIL, S4 / DETAIL);
-          c.drawImage(item.sp.c, -SPR_OX, -SPR_OY);
+          pc.scale(S4 / DETAIL, S4 / DETAIL);
+          pc.drawImage(item.sp.c, -SPR_OX, -SPR_OY);
         }
-        c.restore();
+        pc.restore();
       }
 
       // Кольорові бліки променів (тепловий зір / заморозка / сонце) у воді калюжі
@@ -958,25 +984,27 @@ export class Renderer {
         const isIce = S.ph === 'finisher' && S.fin.variant === 1;
         const isSun = S.ph === 'finisher' && S.fin.variant === 2;
         const col = isIce ? 'rgba(130, 232, 255, 0.34)' : isSun ? 'rgba(255, 224, 118, 0.38)' : 'rgba(255, 62, 72, 0.30)';
-        const gg = c.createRadialGradient(px, py, 2, px, py, rx * 0.9);
+        const gg = pc.createRadialGradient(ox, oy, 2, ox, oy, rx * 0.9);
         gg.addColorStop(0, col);
         gg.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = gg;
-        c.fillRect(px - rx, py - ry, rx * 2, ry * 2);
+        pc.fillStyle = gg;
+        pc.fillRect(ox - rx, oy - ry, rx * 2, ry * 2);
       }
 
       // Круги на воді від приземлень/ударів/ривків поруч із калюжею
       for (const rp of this.puddleRipples) {
         if (Math.abs(rp.px - pd.x) > 1) continue;
         const k = rp.t / rp.dur;
-        c.globalAlpha = (1 - k) * 0.58 * rp.k;
-        c.strokeStyle = '#e8f6ff';
-        c.lineWidth = Math.max(0.9, 2.2 * (1 - k));
-        c.beginPath();
-        c.ellipse(px, py, rx * (0.2 + k * 0.85), ry * (0.25 + k * 0.78), 0, 0, Math.PI * 2);
-        c.stroke();
+        pc.globalAlpha = (1 - k) * 0.58 * rp.k;
+        pc.strokeStyle = '#e8f6ff';
+        pc.lineWidth = Math.max(0.9, 2.2 * (1 - k));
+        pc.beginPath();
+        pc.ellipse(ox, oy, rx * (0.2 + k * 0.85), ry * (0.25 + k * 0.78), 0, 0, Math.PI * 2);
+        pc.stroke();
       }
-      c.restore();
+      pc.restore();
+
+      c.drawImage(pcv, 0, 0, bw, bh, px - ox, py - oy, bw, bh);
     }
   }
 
@@ -1129,7 +1157,7 @@ export class Renderer {
       if (!fin || S.ph === 'intro') for (const f of F) {
         this.previous[f.i] = stagePose(f,F[1-f.i],pos[f.i],gap,t,this.previous[f.i]);
         const wt = this.walkTrack[f.i] || (this.walkTrack[f.i] = { ticks: 0, dir: 0, brake: 0 });
-        if (f.st === 'walk') {
+        if (f.st === 'walk' || (f.st === 'dash' && f.dd > 0)) {
           wt.ticks += 1;
           wt.dir = Math.sign(f.vx) || f.face;
           wt.brake = 0;
@@ -1353,7 +1381,7 @@ export class Renderer {
             drawHdFighter(c, item.atlas, item.id, item.x, item.y, item.face, item.scale, item.alt, item.post, item.sx || 1, item.sy || 1);
           }
         } else if (item.type === 'lbs-idle') {
-          drawLbsIdleRig(c, item.rig, item.x, item.y, item.face, item.tick, item.alt, item.post);
+          drawLbsIdleRig(c, item.rig, item.x, item.y, item.face, item.tick, item.alt, item.post, item.scale || 1);
         } else {
           c.save();
           c.imageSmoothingEnabled = false;
@@ -1448,6 +1476,7 @@ export class Renderer {
       const opFrost = (op.st === 'atk' && op.mv === 'z_frost' && op.t >= (op.ex ? 12 : 16) && op.t < 28)
         || (S.ph === 'finisher' && !S.fin.done && S.fin.by === op.i && op.ch === 0 && S.fin.variant === 1 && S.fin.t >= 38 && S.fin.t < 96);
       const opStorm = (op.ch === 3 && op.st === 'atk' && op.mv === 'm_bolt' && op.t >= 14 && op.t < 26 && Math.abs(f.x - op.x) < 115)
+        || (op.ch === 3 && op.st === 'grab_att' && op.t >= 16 && op.t <= 42)
         || (op.ch === 3 && op.st === 'ultra_att' && op.t >= 20 && op.t <= 48)
         || (S.ph === 'finisher' && !S.fin.done && S.fin.by === op.i && op.ch === 3 && S.fin.variant === 1 && S.fin.t >= 34 && S.fin.t < 108);
       const sunFin = S.ph === 'finisher' && !S.fin.done && S.F[S.fin.by]?.ch === 0 && S.fin.variant === 2 && S.fin.t >= 40 && S.fin.t < 112;
@@ -1704,6 +1733,29 @@ export class Renderer {
           const mx = x + f.face * mouthX, my = y - mouthY;
           const fi = Math.floor(((f.t - fStart) * 0.8)) % 8;
           this.drawVfxSprite(g, 'frost_breath', fi, mx, my, f.face, f.ex ? 0.56 : 0.48);
+        }
+      }
+    }
+    if (f.ch === 3 && f.st === 'grab_att') {
+      // «Грозовий вихор» Мері Ембрі: смерч підіймає жертву, грозова хмара й блискавка зверху, ударна хвиля на t=46
+      const op = S.F[1 - f.i];
+      if (op) {
+        const lx = op.x, ly = op.y;
+        if (f.t >= 14 && f.t <= 44) {
+          transientHdFx.push({ kind: 'hd_wind_funnel', x: lx, y: 0, dir: f.face, scale: 0.92, h: Math.max(70, ly * 2.1 + 78), wTop: 58, wBot: 18, age: f.t, t: 0, dur: 1 });
+        }
+        if (f.t >= 16 && f.t <= 42) {
+          transientHdFx.push({ kind: 'hd_storm_cloud', x: lx, y: 118, scale: 1.02, seed: 31 + f.i, t: f.t - 16, dur: 28 });
+        }
+        if (f.t >= 21 && f.t <= 36) {
+          transientHdFx.push({ kind: 'hd_lightning_bolt', x: lx, y: Math.max(12, ly), h: Math.max(46, 118 - ly), scale: 1.32, seed: Math.floor(f.t / 3) * 11, t: (f.t - 21) % 8, dur: 14 });
+        }
+        if (f.t === 46) {
+          this.pendingHdFx.push({ kind: 'hd_quake_burst', x: lx, y: 0, r: 58, col: 'rgba(155, 224, 255, 0.92)', t: 0, dur: 22 });
+          this.pendingHdFx.push({ kind: 'shockwave', x: lx, y: 0, t: 0, dur: 18, col: '#cfe8ff', r: 46 });
+          if (S.arena === 0) { this.addSurfaceDecal(lx, 'crack', 22); this.triggerPuddleRipples(lx, 1.25); }
+          this.shake = Math.max(this.shake, 5.2);
+          this.flash = Math.max(this.flash, 2);
         }
       }
     }

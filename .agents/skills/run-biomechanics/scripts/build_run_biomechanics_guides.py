@@ -45,6 +45,19 @@ PHASES_B = [
 ]
 
 
+# Unarmed symmetric anti-phase arm swing (NEAR arm forward when FAR leg leads, keeping chest emblem & rear fist clear)
+UNARMED_ARMS_A = [
+    # (far_arm(u,f), near_arm(u,f))
+    ((62,   4), (142, 92)),  # 01 NEAR Contact:   FAR arm fwd, NEAR arm clearly back behind hip
+    ((54,  -6), (148, 98)),  # 02 NEAR Down:      FAR arm peak fwd, NEAR arm peak back
+    ((80,  26), (112, 62)),  # 03 NEAR Passing:   arms crossing mid-torso
+    ((116, 68), (74,  18)),  # 04 NEAR Push-Off:  NEAR arm driving fwd, FAR arm back
+    ((144, 94), (56,  -4)),  # 05 Flight A (air): NEAR arm peak fwd, FAR arm clearly back
+    ((146, 96), (60,   2)),  # 06 Pre-Contact B:  NEAR arm fwd, FAR arm back
+]
+UNARMED_ARMS_B = [(na, fa) for (fa, na) in UNARMED_ARMS_A]
+
+
 def pt(origin: tuple[float, float], deg: float, length: float) -> tuple[float, float]:
     rad = math.radians(deg)
     return (origin[0] + math.cos(rad) * length, origin[1] + math.sin(rad) * length)
@@ -105,6 +118,11 @@ def render_guide(phases: list, weapon: str, bulk: float, out_path: Path) -> None
         elif weapon == "spear_shield":
             fe, fw = solve_chain(sh, 54, -10, 52.0, 48.0)
             ne, nw = solve_chain(sh, 114, 56, 60.0, 54.0)
+        elif weapon == "unarmed":
+            u_arms = UNARMED_ARMS_A if phases is PHASES_A else UNARMED_ARMS_B
+            uf, un = u_arms[idx]
+            fe, fw = solve_chain(sh, uf[0], uf[1], 64.0, 58.0)
+            ne, nw = solve_chain(sh, un[0], un[1], 64.0, 58.0)
         else:
             fe, fw = solve_chain(sh, farm[0], farm[1], 64.0, 58.0)
             ne, nw = solve_chain(sh, narm[0], narm[1], 64.0, 58.0)

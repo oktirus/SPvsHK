@@ -55,4 +55,11 @@ test('Супермен 2025 HD WebP (#13): 2 сторінки <= 3456 px, 92 п�
   // Прямий удар ногою (#84) та круговий (#85) більше НЕ ділять #54!
   assert.equal(superman2025Frame({ ch: 0, st: 'atk', mv: 'z_k', t: 1, rt: -1, face: 1 }, 0), 84);
   assert.equal(superman2025Frame({ ch: 0, st: 'atk', mv: 'z_k2', t: 1, rt: -1, face: 1 }, 0), 85);
+
+  // Біг v13_final: рівний 20 FPS цикл (step=3, ticks=36) і єдиний якір [250, 408] на всіх 12 кадрах
+  assert.ok(meta.qa.run_v13 && meta.qa.run_v13.max_scale <= 0.80, 'meta.qa.run_v13 має фіксувати Downscale-Only <= 0.80');
+  for (let i = 0; i < 12; i++) {
+    assert.deepEqual(meta.poses[`pose_${String(i).padStart(2, '0')}`].anchor, [250, 408]);
+    assert.equal(superman2025Frame({ ch: 0, st: 'dash', dd: 1, running: true, t: 1 + i * 3, face: 1 }, 0), i);
+  }
 });
