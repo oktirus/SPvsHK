@@ -9,6 +9,8 @@ import { superman2025Frame, SM25_LIMBS } from '../public/js/render/superman-2025
 import { streetHancockFrame, HK_LIMBS } from '../public/js/render/hancock-street-atlas.js';
 import { supergirl2026Frame, SG26_LIMBS } from '../public/js/render/supergirl-2026-atlas.js';
 import { maryEmbreyFrame, MARY_LIMBS } from '../public/js/render/mary-embrey-atlas.js';
+import { formatSpecialInput, formatNotation, renderXboxPillsHtml, formatHistoryAction } from '../public/js/render/control-labels.js';
+import { COMBOS } from '../public/js/sim/data.js';
 import { makeAI } from '../public/js/ai.js';
 import { fightSession } from './helpers.js';
 
@@ -141,4 +143,28 @@ test('Q-1.8: #2 LBS idle на виборі + компенсація зросту
   const main = fs.readFileSync('public/js/main.js', 'utf8');
   assert.ok(main.includes('function getConnectedPads()'), 'main.js має сканувати всі слоти геймпадів');
   assert.ok(main.includes("addEventListener('gamepadconnected'"), 'main.js має слухати gamepadconnected');
+  assert.ok(main.includes('syncPadPresence()'), 'main.js має автоматично фіксувати підключений геймпад');
+});
+
+test('Q-1.9: динамічна розкладка Xbox у прийомах, комбо та історії вводу без сирих P/K/H', () => {
+  const fakeMotion = (m, b) => `${m} + ${b}`;
+  for (let ch = 0; ch < CHARS.length; ch++) {
+    for (const sp of CHARS[ch].specials) {
+      const sPad = formatSpecialInput(sp, fakeMotion, true);
+      assert.ok(!/(?<![A-Za-z])[PKH](?![A-Za-z])/.test(sPad), `special ${sp.mv} у Xbox-режимі не має лишати P/K/H: ${sPad}`);
+    }
+    for (const c of COMBOS[ch]) {
+      const nPad = formatNotation(c.notation, true);
+      assert.ok(!/(?<![A-Za-z])[PKH](?![A-Za-z])/.test(nPad), `combo ${c.name} у Xbox-режимі не має лишати P/K/H: ${nPad}`);
+      assert.ok(/[XAB]/.test(nPad), `combo ${c.name} має містити кнопки Xbox X/A/B: ${nPad}`);
+    }
+  }
+  assert.equal(formatNotation('↓→K, пауза, P, P, K, H', true), '↓→A, пауза, X, X, A, B');
+  assert.equal(formatNotation('P, P, K, H', false), 'P, P, K, H');
+  assert.ok(renderXboxPillsHtml('↓→ + X').includes('class="xb-pill xb-x"'));
+  assert.equal(formatHistoryAction(BTN.P, BTN, true).text, 'X');
+  assert.equal(formatHistoryAction(BTN.K | BTN.H, BTN, true).text, 'A+B');
+  assert.equal(formatHistoryAction(BTN.GRAB, BTN, true).text, 'LB');
+  assert.equal(formatHistoryAction(BTN.B, BTN, true).text, 'RT');
+  assert.equal(formatHistoryAction(BTN.USE, BTN, true).text, 'RB');
 });

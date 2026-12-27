@@ -499,20 +499,20 @@ export function drawHud(c, S, meta) {
         : activeMeter >= 200
           ? (isPad ? ' · X+A DRIVE' : meta.mode === 'local' ? ' · P+K DRIVE' : ' · J+K DRIVE')
           : '';
+      const sp0 = CHARS[F[activeIdx]?.ch ?? 0]?.specials?.[0];
+      const spMvName = sp0 ? (CHARS[F[activeIdx]?.ch ?? 0]?.moves?.[sp0.mv]?.n || '') : '';
+      const spShort = spMvName.length <= 12 ? spMvName : spMvName.split(' ')[0];
+      const spDir = sp0?.motion === 'DF' ? '↓→' : sp0?.motion === 'DB' ? '↓←' : sp0?.motion === 'BF' ? '←→' : sp0?.motion === 'DD' ? '↓↓' : sp0?.hold === 'D' ? '↓' : '';
+      const spBtnPad = sp0?.btn === 'P' ? 'X' : sp0?.btn === 'K' ? 'A' : 'B';
+      const spBtnKbd = sp0?.btn === 'P' ? 'J' : sp0?.btn === 'K' ? 'K' : 'L';
+      const spTagPad = sp0 ? `${spDir} ${spBtnPad}${spShort ? ' ' + spShort.toUpperCase() : ''}`.trim() : '↓→ X';
+      const spTagKbd = sp0 ? `${spDir} ${spBtnKbd}${spShort ? ' ' + spShort.toUpperCase() : ''}`.trim() : '↓→ J';
       const stripLabel = nearItem
         ? `${nearItem.name.toUpperCase()} · ${isPad ? 'RB / VIEW — КИНУТИ' : (meta.mode === 'local' ? 'E / PgDn' : 'E') + ' — КИНУТИ'}`
         : isPad
-          ? `X / A / B · LB ЗАХВАТ · RT БЛОК · RB ОБ’ЄКТ${meterHint}`
-          : (meta.mode === 'local' ? `P · K · H · U ЗАХВАТ · БЛОК · E ОБ’ЄКТ${meterHint}` : (() => {
-            const chObj = CHARS[F[activeIdx]?.ch ?? 0];
-            const sp0 = chObj?.specials?.[0];
-            const mvName = sp0 ? (chObj?.moves?.[sp0.mv]?.n || '') : '';
-            const shortName = mvName.length <= 12 ? mvName : mvName.split(' ')[0];
-            const spDir = sp0?.motion === 'DF' ? '↓→' : sp0?.motion === 'DB' ? '↓←' : sp0?.motion === 'BF' ? '←→' : sp0?.motion === 'DD' ? '↓↓' : sp0?.hold === 'D' ? '↓' : '';
-            const spBtn = sp0?.btn === 'P' ? 'J' : sp0?.btn === 'K' ? 'K' : 'L';
-            const spTag = sp0 ? `${spDir} ${spBtn}${shortName ? ' ' + shortName.toUpperCase() : ''}`.trim() : '↓→ J';
-            return `J / K / L · U ЗАХВАТ · ${spTag} · E ОБ’ЄКТ${meterHint}`;
-          })());
+          ? `X / A / B · LB ЗАХВАТ · ${spTagPad} · RT БЛОК · RB ОБ’ЄКТ${meterHint}`
+          : (meta.mode === 'local' ? `P · K · H · U ЗАХВАТ · БЛОК · E ОБ’ЄКТ${meterHint}`
+            : `J / K / L · U ЗАХВАТ · ${spTagKbd} · E ОБ’ЄКТ${meterHint}`);
       const stripColor = nearItem ? (nearItem.color || '#ffe27a') : '#dcd6f7';
       const stripCx = S.training ? 445 : 640;
       const parts = stripLabel.split(' · ').map((s) => s.trim()).filter(Boolean);

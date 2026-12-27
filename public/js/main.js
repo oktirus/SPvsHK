@@ -3,6 +3,7 @@ import { newSession, step, hashState, BTN, enableTraining, resetTraining } from 
 import { CHARS, ROSTER, COMBOS, FINISHERS } from './sim/data.js';
 import { UI_COLORS } from './render/characters.js';
 import { Renderer, motionText } from './render/renderer.js';
+import { formatSpecialInput, formatNotation, renderXboxPillsHtml, formatHistoryAction } from './render/control-labels.js';
 import { Lockstep } from './net/lockstep.js';
 import { makeAI } from './ai.js';
 import { initAudio, playEvents, setMuted, isMuted, setVolumes, getVolumes, startMusic, setMusicArena, sfx, audioStatus } from './audio.js';
@@ -28,6 +29,7 @@ function setInputDevice(dev) {
   app.inputDevice = dev;
   const hint = $('hint');
   if (hint) hint.textContent = dev === 'pad' ? 'Menu — меню' : 'Esc — меню';
+  if ($('moves') && !$('moves').classList.contains('hidden')) buildMoves();
 }
 
 function keyBits(map) {
@@ -111,8 +113,22 @@ function padBits(idx, ph = 'fight') {
   return b;
 }
 
+let lastPadConnected = false;
+function syncPadPresence() {
+  const pads = getConnectedPads();
+  const connected = pads.length > 0;
+  if (connected && !lastPadConnected) {
+    lastPadConnected = true;
+    setInputDevice('pad');
+  } else if (!connected && lastPadConnected) {
+    lastPadConnected = false;
+    setInputDevice('kbd');
+  }
+  return pads[0] || null;
+}
+
 function pollGamepadSystem() {
-  const gp = getPadAt(0);
+  const gp = syncPadPresence();
   if (!gp) { padPrevMenu.mask = 0; return; }
   const { b: dirs, btn, ax } = readPadDirs(gp, 0.5);
   const cur =
@@ -163,12 +179,16 @@ function showPadToast(text) {
   showPadToast._t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
 }
 window.addEventListener('gamepadconnected', (e) => {
+  lastPadConnected = true;
   setInputDevice('pad');
   const rawName = (e.gamepad?.id || '').replace(/\s*\(.*$/, '').trim();
   const name = rawName ? rawName.slice(0, 28) : 'Xbox геймпад';
   showPadToast(`🎮 Підключено: ${name} (слот ${e.gamepad.index})`);
 });
 window.addEventListener('gamepaddisconnected', (e) => {
+  const hasAny = getConnectedPads().length > 0;
+  lastPadConnected = hasAny;
+  if (!hasAny) setInputDevice('kbd');
   showPadToast(`🎮 Відключено геймпад (слот ${e.gamepad.index})`);
 });
 
@@ -417,6 +437,7 @@ function openPause() {
   $('quitConfirm')?.classList.add('hidden');
   $('pauseNote')?.classList.toggle('hidden', app.mode !== 'online');
   syncSettingsUI();
+syncPadPresence();
   clearKeys();
   touchPad.clear();
   show('pause');
@@ -438,7 +459,8 @@ function show(id) {
 
 function notice(title, text) { $('noticeTitle').textContent = title; $('noticeText').textContent = text; show('notice'); }
 
-function toMenu() { pendingStart = null; app.paused = false; taps.clear(); touchPad.clear(); closeNet(); startDemo(); show('menu'); refreshScore(); syncSettingsUI(); }
+function toMenu() { pendingStart = null; app.paused = false; taps.clear(); touchPad.clear(); closeNet(); startDemo(); show('menu'); refreshScore(); syncSettingsUI();
+syncPadPresence(); }
 
 // ---------- онлайн ----------
 function closeNet() {
@@ -553,13 +575,33 @@ function doJoin() {
 }
 
 // ---------- довідка про прийоми ----------
-function buildMoves() {
-  const keyRow = (name, solo, p1, p2, pad) => `<tr><td>${name}</td><td class="k">${solo}</td><td class="k">${p1}</td><td class="k">${p2}</td><td class="k">${pad}</td></tr>`;
-  let h = `<h3>Клавіші та геймпад Xbox</h3><div class="table-wrap"><table class="keys-table"><tr><th>Дія</th><th>Сам / онлайн</th><th>Удвох: гравець 1</th><th>Удвох: гравець 2</th><th>Xbox геймпад</th></tr>
+function buildMoves(forceLayout = null) {
+  const pads = getConnectedPads();
+  const padConnected = pads.length > 0;
+  const isPad = forceLayout ? forceLayout === 'pad' : (app.inputDevice === 'pad' || padConnected);
+  const padName = padConnected ? ((pads[0].id || '').replace(/\s*\(.*$/, '').trim().slice(0, 28) || 'Xbox геймпад') : null;
+  const fmt = (s) => isPad ? renderXboxPillsHtml(s) : s;
+  const keyRow = (name, solo, p1, p2, pad) => isPad
+    ? `<tr><td>${name}</td><td class="k pad-col">${renderXboxPillsHtml(pad)}</td><td class="k">${solo}</td><td class="k">${p1}</td><td class="k">${p2}</td></tr>`
+    : `<tr><td>${name}</td><td class="k">${solo}</td><td class="k">${p1}</td><td class="k">${p2}</td><td class="k">${pad}</td></tr>`;
+  const modeStatus = isPad
+    ? (padConnected ? `🎮 Підключено: <strong>${padName}</strong> — показано розкладку <strong>Xbox</strong>` : '🎮 Показано розкладку <strong>Xbox</strong>')
+    : (padConnected ? `⌨️ Розкладка: <strong>Клавіатура</strong> (геймпад ${padName} підключено)` : '⌨️ Активна розкладка: <strong>Клавіатура</strong>');
+  let h = `<div class="moves-mode-bar${isPad ? ' pad-on' : ''}">
+    <span>${modeStatus}</span>
+    <div class="moves-mode-tabs">
+      <button type="button" data-moves-layout="pad" class="${isPad ? 'active pad' : ''}">Xbox геймпад</button>
+      <button type="button" data-moves-layout="kbd" class="${!isPad ? 'active' : ''}">Клавіатура</button>
+    </div>
+  </div>`;
+  const colsHeader = isPad
+    ? `<tr><th>Дія</th><th class="pad-col">Xbox геймпад</th><th>Сам / онлайн</th><th>Удвох: P1</th><th>Удвох: P2</th></tr>`
+    : `<tr><th>Дія</th><th>Сам / онлайн</th><th>Удвох: гравець 1</th><th>Удвох: гравець 2</th><th>Xbox геймпад</th></tr>`;
+  h += `<h3>${isPad ? 'Керування Xbox геймпадом' : 'Клавіші та геймпад Xbox'}</h3><div class="table-wrap"><table class="keys-table">${colsHeader}
     ${keyRow('Рух / стрибок / присід', 'W A S D або стрілки', 'W A S D', 'стрілки', 'Стік / Хрестовина')}
-    ${keyRow('P — удар рукою', 'J', 'F', 'Num1 або ,', 'X')}
-    ${keyRow('K — удар ногою', 'K', 'G', 'Num2 або .', 'A')}
-    ${keyRow('H — сильний удар', 'L', 'H', 'Num3 або /', 'B або Y')}
+    ${keyRow(isPad ? 'Удар рукою' : 'P — удар рукою', 'J', 'F', 'Num1 або ,', 'X')}
+    ${keyRow(isPad ? 'Удар ногою' : 'K — удар ногою', 'K', 'G', 'Num2 або .', 'A')}
+    ${keyRow(isPad ? 'Сильний удар' : 'H — сильний удар', 'L', 'H', 'Num3 або /', 'B або Y')}
     ${keyRow('Спецзахват (як у MK)', 'U', 'U', 'Num+ або \\', 'LB')}
     ${keyRow('EX-спецприйом (2 ЗАРЯДИ)', 'Спец + 2 кнопки', 'Спец + 2 кнопки', 'Спец + 2 кнопки', 'Спец + 2 кнопки')}
     ${keyRow('Drive-прорив (2 ЗАРЯДИ)', 'J + K', 'F + G', ', + . або Num1+2', 'X + A')}
@@ -569,23 +611,24 @@ function buildMoves() {
     ${keyRow('Фаталіті після «ДОБИЙ!»', 'L / H / J', 'L / H / J', 'Num3 / Num4 / Num5', 'B / A / X')}
   </table></div>
   <p>Блок стоячи тримає середні та верхні удари, блок у присіді (↓ + блок) — середні й нижні. Удари в стрибку блокуються лише стоячи, підсічка — лише сидячи.
-  <strong>Спецзахват (U / Xbox LB)</strong> — підійдіть упритул і натисніть, щоб запустити скриптовану MK-сцену захвату (пробиває стоячий блок; сидячий блок — промах).
-  <strong>ЗАРЯД (5 сегментів):</strong> за <strong>2</strong> сегменти — <strong>EX</strong> (спецприйом + дві кнопки атаки) або <strong>Drive-прорив (P+K)</strong> із бронею, що трощить будь-який блок; за повні <strong>5</strong> — <strong>Ультра-атака (K+H)</strong> на 26% шкоди.
-  Ривок — двічі швидко → або ←. Звичайний кидок — впритул → + H. Після влучання кнопки з’єднуються в ланцюжки, а ланцюжок можна завершити спецприйомом.
-  <strong>Фаталіті</strong> — одне натискання з будь-якої відстані. На спільній клавіатурі для другого гравця працюють /, ; та '. На Xbox — B / A / X.</p>
-  <p>Підійдіть до підсвіченого об’єкта на арені й натисніть E, Page Down чи Xbox RB / View. Кожен об’єкт можна використати один раз за раунд (на екрані вибору E / RB перемикає арену).</p>
+  <strong>Спецзахват (${isPad ? renderXboxPillsHtml('LB') : 'U / Xbox LB'})</strong> — підійдіть упритул і натисніть, щоб запустити скриптовану MK-сцену захвату (пробиває стоячий блок; сидячий блок — промах).
+  <strong>ЗАРЯД (5 сегментів):</strong> за <strong>2</strong> сегменти — <strong>EX</strong> (спецприйом + дві кнопки атаки) або <strong>Drive-прорив (${isPad ? renderXboxPillsHtml('X + A') : 'P+K'})</strong> із бронею, що трощить будь-який блок; за повні <strong>5</strong> — <strong>Ультра-атака (${isPad ? renderXboxPillsHtml('A + B') : 'K+H'})</strong> на 26% шкоди.
+  Ривок / біг — двічі швидко → або ← (утримуйте для тривалого бігу). Звичайний кидок — впритул ${fmt(isPad ? '→ + B' : '→ + H')}. Після влучання кнопки з’єднуються в ланцюжки, а ланцюжок можна завершити спецприйомом.
+  <strong>Фаталіті</strong> — одне натискання з будь-якої відстані (${isPad ? renderXboxPillsHtml('B / A / X') : 'L / H / J; на Xbox — B / A / X'}).</p>
+  <p>Підійдіть до підсвіченого об’єкта на арені й натисніть ${isPad ? renderXboxPillsHtml('RB або View') : 'E, Page Down чи Xbox RB / View'}. Кожен об’єкт можна використати один раз за раунд (на екрані вибору ${isPad ? renderXboxPillsHtml('RB') : 'E / RB'} перемикає арену).</p>
   <p><strong>4 унікальні герої:</strong> Супермен, Хенкок, Супергьорл і Мері Ембрі мають власні наземні й повітряні прийоми, характеристики, спецзахвати, Ультра-атаки та по 3 фаталіті.</p><div class="cols">`;
   CHARS.forEach((C, ci) => {
-    h += `<div><h3 style="color:${UI_COLORS[ci][0]}">${C.name} — ${C.title}</h3><div class="table-wrap"><table><tr><th>Спецприйом</th><th>Ввід</th></tr>`;
+    h += `<div><h3 style="color:${UI_COLORS[ci][0]}">${C.name} — ${C.title}</h3><div class="table-wrap"><table><tr><th>Спецприйом</th><th>Ввід${isPad ? ' (Xbox)' : ''}</th></tr>`;
     for (const sp of C.specials) {
       const m = C.moves[sp.mv];
-      h += `<tr><td>${m.n}</td><td class="k">${sp.hold ? 'у стрибку ↓ + ' + sp.btn : motionText(sp.motion, sp.btn)}</td></tr>`;
+      h += `<tr><td>${m.n}</td><td class="k">${fmt(formatSpecialInput(sp, motionText, isPad))}</td></tr>`;
     }
-    h += `<tr><td>Аперкот (підкидає)</td><td class="k">↓ + H</td></tr><tr><td>Підсічка (нижній)</td><td class="k">↓ + K</td></tr>`;
-    FINISHERS[ci].forEach((fin, i) => { h += `<tr><td>Фаталіті «${fin.name}»</td><td class="k">${['L', 'H', 'J'][i]}</td></tr>`; });
+    h += `<tr><td>Аперкот (підкидає)</td><td class="k">${fmt(isPad ? '↓ + B' : '↓ + H')}</td></tr><tr><td>Підсічка (нижній)</td><td class="k">${fmt(isPad ? '↓ + A' : '↓ + K')}</td></tr>`;
+    const finKeys = isPad ? ['B', 'A', 'X'] : ['L', 'H', 'J'];
+    FINISHERS[ci].forEach((fin, i) => { h += `<tr><td>Фаталіті «${fin.name}»</td><td class="k">${fmt(finKeys[i])}</td></tr>`; });
     h += '</table></div>';
-    h += `<div class="table-wrap"><table><tr><th>Комбінація</th><th>Ввід</th><th>Удари</th></tr>`;
-    for (const c of COMBOS[ci]) h += `<tr><td>${c.name}</td><td class="k">${c.notation}</td><td>${c.hits}</td></tr>`;
+    h += `<div class="table-wrap"><table><tr><th>Комбінація</th><th>Ввід${isPad ? ' (Xbox)' : ''}</th><th>Удари</th></tr>`;
+    for (const c of COMBOS[ci]) h += `<tr><td>${c.name}</td><td class="k">${fmt(formatNotation(c.notation, isPad))}</td><td>${c.hits}</td></tr>`;
     h += `</table></div></div>`;
   });
   h += `</div><p class="small">Стрілки вказано для героя, що дивиться праворуч; якщо герой дивиться ліворуч — напрямки дзеркальні.</p>`;
@@ -648,20 +691,8 @@ function recordInputHistory(S, mask) {
   const dirMap = {
     1: '↑', 2: '↓', 4: '←', 8: '→', 9: '↗', 5: '↖', 10: '↘', 6: '↙',
   };
-  const acts = [];
-  let color = '#ffffff';
-  if ((actCode & BTN.K) && (actCode & BTN.H)) { acts.push('K+H'); color = '#ffe066'; }
-  else if ((actCode & BTN.P) && (actCode & BTN.K)) { acts.push('P+K'); color = '#00e5ff'; }
-  else {
-    if (actCode & BTN.P) { acts.push('P'); color = '#5ec2ff'; }
-    if (actCode & BTN.K) { acts.push('K'); color = '#7effb2'; }
-    if (actCode & BTN.H) { acts.push('H'); color = '#ff6b9e'; }
-  }
-  if (actCode & BTN.GRAB) { acts.push('U'); color = '#ffe066'; }
-  if (actCode & BTN.B) { acts.push('БЛК'); color = '#b4add6'; }
-  if (actCode & BTN.USE) { acts.push('ОБ’ЄКТ'); color = '#ffb454'; }
   const dir = dirMap[dirCode] || '';
-  const act = acts.join('+');
+  const { text: act, color } = formatHistoryAction(actCode, BTN, app.inputDevice === 'pad');
   const key = `${dir}|${act}`;
   if (key === lastHistKey && app.inputHistory.length) {
     app.inputHistory[0].frames++;
@@ -714,12 +745,66 @@ function pump(now) {
   return n;
 }
 
+const DEBUG_MODE = new URLSearchParams(location.search).has('debug');
+let debugEl = null;
+function formatMask(mask) {
+  const tags = [];
+  if (mask & BTN.U) tags.push('U');
+  if (mask & BTN.D) tags.push('D');
+  if (mask & BTN.L) tags.push('L');
+  if (mask & BTN.R) tags.push('R');
+  if (mask & BTN.P) tags.push('P');
+  if (mask & BTN.K) tags.push('K');
+  if (mask & BTN.H) tags.push('H');
+  if (mask & BTN.B) tags.push('BLK');
+  if (mask & BTN.GRAB) tags.push('GRAB');
+  if (mask & BTN.USE) tags.push('USE');
+  return tags.length ? tags.join('+') : '—';
+}
+function updateDebugOverlay() {
+  if (!DEBUG_MODE) return;
+  if (!debugEl) {
+    debugEl = document.createElement('pre');
+    debugEl.id = 'debugPadHud';
+    debugEl.style.cssText = 'position:fixed;left:12px;top:12px;z-index:9998;margin:0;padding:8px 11px;border-radius:10px;background:rgba(8,12,20,0.84);border:1px solid rgba(0,229,255,0.45);color:#cfefff;font:600 12px/1.35 ui-monospace,Consolas,monospace;pointer-events:none;white-space:pre-wrap;max-width:460px;';
+    document.body.appendChild(debugEl);
+  }
+  const pads = getConnectedPads();
+  const S = app.S;
+  const f0 = S?.F?.[0];
+  const lines = [
+    `DEBUG · mode=${app.mode} ph=${S?.ph || '-'} dev=${app.inputDevice}` +
+      (f0 ? ` · P1 st=${f0.st} run=${!!f0.running} x=${Math.round(f0.x)}` : ''),
+  ];
+  if (!pads.length) {
+    lines.push('PAD: не знайдено (натисніть будь-яку кнопку на геймпаді)');
+  } else {
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      const btns = [];
+      for (let b = 0; b < gp.buttons.length; b++) {
+        const o = gp.buttons[b];
+        if (o && (o.pressed || o.value > 0.15)) btns.push(`B${b}:${o.value.toFixed(1)}`);
+      }
+      const axes = gp.axes.map((v, k) => `${k}:${v.toFixed(2)}`).join(' ');
+      const mask = padBits(i, S?.ph || 'fight');
+      lines.push(`PAD[${i}] slot=${gp.index} map="${gp.mapping || 'non-std'}"`);
+      lines.push(`  id: ${gp.id}`);
+      lines.push(`  btns: ${btns.length ? btns.join(' ') : '—'}`);
+      lines.push(`  axes: ${axes || '—'}`);
+      lines.push(`  game: ${formatMask(mask)} (0x${mask.toString(16)})`);
+    }
+  }
+  debugEl.textContent = lines.join('\n');
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   pollGamepadSystem();
   const n = pump(now);
   // Малюємо лише коли минув хоча б один тік 60 Гц: на моніторах 120/144 Гц анімації й банери не прискорюються.
   if (n > 0) renderer.draw(app.S, metaFor(), n);
+  if (DEBUG_MODE) updateDebugOverlay();
 }
 
 // У прихованій вкладці браузер зупиняє requestAnimationFrame і гальмує звичайні таймери,
@@ -796,6 +881,12 @@ document.addEventListener('click', (e) => {
     $('game').focus();
     return;
   }
+  const layoutSwitch = b.dataset.movesLayout;
+  if (layoutSwitch === 'pad' || layoutSwitch === 'kbd') {
+    sfx('ui');
+    buildMoves(layoutSwitch);
+    return;
+  }
   const confirmBtn = act === 'cpu' || act === 'local' || act === 'training' || act === 'host' || act === 'join' || act === 'moves' || b.id === 'joinGo';
   sfx(confirmBtn ? 'ok' : 'ui');
   switch (act) {
@@ -816,11 +907,16 @@ document.addEventListener('click', (e) => {
   }
   if (b.id === 'joinGo') doJoin();
   if (b.id === 'loadRetry') { renderer.retryFailedLoads(); syncLoadingOverlay(); }
-  if (b.id === 'mute' || b.id === 'mutePause') { setMuted(!isMuted()); syncSettingsUI(); saveSettings(); }
-  if (b.id === 'fxToggle' || b.id === 'fxTogglePause') { app.reducedFx = !app.reducedFx; syncSettingsUI(); saveSettings(); }
-  if (b.id === 'aiSkill') { app.aiLevelIdx = (app.aiLevelIdx + 1) % AI_LEVELS.length; syncSettingsUI(); saveSettings(); }
-  if (b.id === 'touchSize') { app.touchScale = TP_SIZES[(TP_SIZES.indexOf(app.touchScale) + 1) % TP_SIZES.length]; syncSettingsUI(); saveSettings(); }
-  if (b.id === 'touchAlpha') { app.touchOpacity = TP_ALPHAS[(TP_ALPHAS.indexOf(app.touchOpacity) + 1) % TP_ALPHAS.length]; syncSettingsUI(); saveSettings(); }
+  if (b.id === 'mute' || b.id === 'mutePause') { setMuted(!isMuted()); syncSettingsUI();
+syncPadPresence(); saveSettings(); }
+  if (b.id === 'fxToggle' || b.id === 'fxTogglePause') { app.reducedFx = !app.reducedFx; syncSettingsUI();
+syncPadPresence(); saveSettings(); }
+  if (b.id === 'aiSkill') { app.aiLevelIdx = (app.aiLevelIdx + 1) % AI_LEVELS.length; syncSettingsUI();
+syncPadPresence(); saveSettings(); }
+  if (b.id === 'touchSize') { app.touchScale = TP_SIZES[(TP_SIZES.indexOf(app.touchScale) + 1) % TP_SIZES.length]; syncSettingsUI();
+syncPadPresence(); saveSettings(); }
+  if (b.id === 'touchAlpha') { app.touchOpacity = TP_ALPHAS[(TP_ALPHAS.indexOf(app.touchOpacity) + 1) % TP_ALPHAS.length]; syncSettingsUI();
+syncPadPresence(); saveSettings(); }
   if (b.id === 'touchToggle') {
     const order = ['auto', 'on', 'off'];
     app.touchCfg = order[(order.indexOf(app.touchCfg) + 1) % order.length];
@@ -860,6 +956,7 @@ document.addEventListener('input', (e) => {
 });
 
 syncSettingsUI();
+syncPadPresence();
 
 window.addEventListener('touchstart', () => {
   if (!app.touchSeen) { app.touchSeen = true; syncTouchPad(); }
